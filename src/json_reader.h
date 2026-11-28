@@ -21,6 +21,7 @@ typedef struct {
   int qtd_finais;
   int finais[JSON_MAX_ESTADOS];
 
+  int excedeu; /* 1 se o JSON passou de algum limite (estados, simbolos...) */
   int qtd_transicoes;
   struct {
     int origem;

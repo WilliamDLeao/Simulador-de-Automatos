@@ -31,8 +31,12 @@ static void parse_secao(const char *txt, AutomatoJson *a) {
     while (*p && *p != '[')
       p++;
     while (*p && *p != ']') {
-      if (ler_str(&p, s) && s[0])
-        a->alfabeto[a->m++] = s[0];
+      if (ler_str(&p, s) && s[0]) {
+        if (a->m < JSON_MAX_SIMBOLOS)
+          a->alfabeto[a->m++] = s[0];
+        else
+          a->excedeu = 1;
+      }
       while (*p && *p != ',' && *p != ']')
         p++;
       if (*p == ',')
@@ -46,8 +50,11 @@ static void parse_secao(const char *txt, AutomatoJson *a) {
       p++;
     while (*p && *p != ']') {
       if (ler_str(&p, s)) {
-        strncpy(a->nomes_estados[a->n], s, JSON_MAX_NOME_ESTADO - 1);
-        a->n++;
+        if (a->n < JSON_MAX_ESTADOS) {
+          strncpy(a->nomes_estados[a->n], s, JSON_MAX_NOME_ESTADO - 1);
+          a->n++;
+        } else
+          a->excedeu = 1;
       }
       while (*p && *p != ',' && *p != ']')
         p++;
@@ -61,8 +68,12 @@ static void parse_secao(const char *txt, AutomatoJson *a) {
     while (*p && *p != '[')
       p++;
     while (*p && *p != ']') {
-      if (ler_str(&p, s))
-        a->iniciais[a->qtd_iniciais++] = estado_id(s);
+      if (ler_str(&p, s)) {
+        if (a->qtd_iniciais < JSON_MAX_ESTADOS)
+          a->iniciais[a->qtd_iniciais++] = estado_id(s);
+        else
+          a->excedeu = 1;
+      }
       while (*p && *p != ',' && *p != ']')
         p++;
       if (*p == ',')
@@ -75,8 +86,12 @@ static void parse_secao(const char *txt, AutomatoJson *a) {
     while (*p && *p != '[')
       p++;
     while (*p && *p != ']') {
-      if (ler_str(&p, s))
-        a->finais[a->qtd_finais++] = estado_id(s);
+      if (ler_str(&p, s)) {
+        if (a->qtd_finais < JSON_MAX_ESTADOS)
+          a->finais[a->qtd_finais++] = estado_id(s);
+        else
+          a->excedeu = 1;
+      }
       while (*p && *p != ',' && *p != ']')
         p++;
       if (*p == ',')
@@ -104,6 +119,11 @@ static void parse_secao(const char *txt, AutomatoJson *a) {
       if (*p == ']')
         p++;
 
+      if (a->qtd_transicoes >=
+          (int)(sizeof(a->transicoes) / sizeof(a->transicoes[0]))) {
+        a->excedeu = 1;
+        continue;
+      }
       int idx = a->qtd_transicoes++;
       a->transicoes[idx].origem = estado_id(o);
       a->transicoes[idx].destino = estado_id(d);
@@ -149,6 +169,7 @@ int lerArquivoJson(const char *caminho, ArquivoJsonAutomatos *res) {
   fseek(f, 0, SEEK_SET);
   if (tam <= 0) {
     fclose(f);
+    printf("O arquivo '%s' esta vazio.\n", caminho);
     return 0;
   }
 
@@ -196,13 +217,53 @@ int lerArquivoJson(const char *caminho, ArquivoJsonAutomatos *res) {
   return res->qtd_automatos > 0;
 }
 
-int automatoJsonParaAFD(const AutomatoJson *aj, AFD *afd) {
-  if (!aj || !afd)
+/* Converte validando. Em caso de erro devolve 0 e escreve o motivo em 'msg'. */
+static int converterAFD(const AutomatoJson *aj, AFD *afd, char *msg,
+                        size_t tam) {
+  if (!aj || !afd) {
+    snprintf(msg, tam, "Automato inexistente.");
     return 0;
+  }
+  if (aj->excedeu) {
+    snprintf(msg, tam, "O JSON excede os limites (100 estados, 26 simbolos).");
+    return 0;
+  }
+  if (aj->n < 1 || aj->n >= MAX_ESTADOS) {
+    snprintf(msg, tam, "Quantidade de estados invalida (1 a %d).",
+             MAX_ESTADOS - 1);
+    return 0;
+  }
+  if (aj->m < 1 || aj->m > MAX_SIMBOLOS) {
+    snprintf(msg, tam, "Tamanho de alfabeto invalido (1 a %d).", MAX_SIMBOLOS);
+    return 0;
+  }
+  for (int i = 0; i < aj->m; i++)
+    for (int j = 0; j < i; j++)
+      if (aj->alfabeto[i] == aj->alfabeto[j]) {
+        snprintf(msg, tam, "Simbolo '%c' repetido no alfabeto.",
+                 aj->alfabeto[i]);
+        return 0;
+      }
+  if (aj->qtd_iniciais != 1) {
+    snprintf(msg, tam,
+             "Um AFD precisa de exatamente 1 estado inicial (encontrados: %d).",
+             aj->qtd_iniciais);
+    return 0;
+  }
+  if (aj->iniciais[0] < 0 || aj->iniciais[0] >= aj->n) {
+    snprintf(msg, tam, "Estado inicial fora do intervalo.");
+    return 0;
+  }
+  for (int i = 0; i < aj->qtd_finais; i++)
+    if (aj->finais[i] < 0 || aj->finais[i] >= aj->n) {
+      snprintf(msg, tam, "Estado final fora do intervalo.");
+      return 0;
+    }
+
   afd->n = aj->n;
   afd->m = aj->m;
   memcpy(afd->alfabeto, aj->alfabeto, aj->m);
-  afd->inicial = aj->qtd_iniciais ? aj->iniciais[0] : 0;
+  afd->inicial = aj->iniciais[0];
   for (int i = 0; i < afd->n; i++) {
     afd->final[i] = 0;
     for (int s = 0; s < afd->m; s++)
@@ -210,15 +271,41 @@ int automatoJsonParaAFD(const AutomatoJson *aj, AFD *afd) {
   }
   for (int i = 0; i < aj->qtd_finais; i++)
     afd->final[aj->finais[i]] = 1;
+
   for (int t = 0; t < aj->qtd_transicoes; t++) {
-    for (int s = 0; s < afd->m; s++) {
-      if (afd->alfabeto[s] == aj->transicoes[t].simbolo) {
-        afd->delta[aj->transicoes[t].origem][s] = aj->transicoes[t].destino;
-        break;
-      }
+    int o = aj->transicoes[t].origem, d = aj->transicoes[t].destino;
+    char sim = aj->transicoes[t].simbolo;
+    int s = -1;
+    for (int k = 0; k < afd->m; k++)
+      if (afd->alfabeto[k] == sim)
+        s = k;
+    if (s < 0) {
+      if (aj->transicoes[t].is_lambda || (unsigned char)sim >= 0x80)
+        snprintf(msg, tam, "Nao e um AFD: ha transicao lambda ou simbolo fora do "
+                 "alfabeto (q%d -> q%d).",
+                 o, d);
+      else
+        snprintf(msg, tam, "Simbolo '%c' nao pertence ao alfabeto.", sim);
+      return 0;
     }
+    if (o < 0 || o >= aj->n || d < 0 || d >= aj->n) {
+      snprintf(msg, tam, "Estado fora do intervalo em: %d %c %d", o, sim, d);
+      return 0;
+    }
+    if (afd->delta[o][s] != -1 && afd->delta[o][s] != d) {
+      snprintf(msg, tam,
+               "Nao e um AFD: q%d com '%c' tem mais de um destino (q%d e q%d).",
+               o, sim, afd->delta[o][s], d);
+      return 0;
+    }
+    afd->delta[o][s] = d;
   }
   return 1;
+}
+
+int automatoJsonParaAFD(const AutomatoJson *aj, AFD *afd) {
+  char msg[160];
+  return converterAFD(aj, afd, msg, sizeof(msg));
 }
 
 int automatoJsonParaAFN(const AutomatoJson *aj, AFN *afn) {
@@ -306,8 +393,14 @@ static const AutomatoJson *selecionar(const ArquivoJsonAutomatos *arq,
 
 int lerAFDJson(const char *cam, AFD *a, int idx) {
   ArquivoJsonAutomatos r;
-  return lerArquivoJson(cam, &r) &&
-         automatoJsonParaAFD(selecionar(&r, idx), a);
+  char msg[160];
+  if (!lerArquivoJson(cam, &r))
+    return 0;
+  if (!converterAFD(selecionar(&r, idx), a, msg, sizeof(msg))) {
+    printf("%s\n", msg);
+    return 0;
+  }
+  return 1;
 }
 
 int lerAFNJson(const char *cam, AFN *a, int idx) {
@@ -328,7 +421,16 @@ int lerDoisAFDsJson(const char *cam, AFD *a1, AFD *a2) {
     printf("O arquivo precisa ter 2 automatos (automato1 e automato2).\n");
     return 0;
   }
-  return automatoJsonParaAFD(&r.a1, a1) && automatoJsonParaAFD(&r.a2, a2);
+  char msg[160];
+  if (!converterAFD(&r.a1, a1, msg, sizeof(msg))) {
+    printf("automato1: %s\n", msg);
+    return 0;
+  }
+  if (!converterAFD(&r.a2, a2, msg, sizeof(msg))) {
+    printf("automato2: %s\n", msg);
+    return 0;
+  }
+  return 1;
 }
 
 int lerDoisAFNsJson(const char *cam, AFN *a1, AFN *a2) {
