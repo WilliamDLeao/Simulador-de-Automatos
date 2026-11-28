@@ -6,25 +6,52 @@
 #include <stdio.h>
 #include <string.h>
 
+/*
+ * ==============================================================================
+ * ALGORITMO: UNIAO DE AUTOMATOS FINITOS DETERMINISTICOS (AFDs)
+ * ==============================================================================
+ * Teoria:
+ *   Dados dois AFDs M1 = (Q1, Sigma1, delta1, q0_1, F1) e
+ *              M2 = (Q2, Sigma2, delta2, q0_2, F2),
+ *   a uniao L(M) = L(M1) U L(M2) e construida pelo produto cartesiano dos estados:
+ *     - Estados do produto: pares (p, q), onde p in Q1 e q in Q2.
+ *     - Alfabeto unificado: Sigma = Sigma1 U Sigma2.
+ *     - Estado inicial: (q0_1, q0_2).
+ *     - Estados finais da uniao: (p, q) e final se e somente se p in F1 OU q in F2.
+ *     - Funcao de transicao: delta((p, q), c) = (delta1(p, c), delta2(q, c)).
+ *
+ *   Para evitar gerar todos os |Q1| x |Q2| estados (muitos dos quais podem ser
+ *   inalcancaveis), utilizamos uma busca em largura (BFS) a partir do par inicial.
+ *   Transicoes indefinidas ou simbolos que existem apenas em um dos alfabetos
+ *   sao direcionados para um "estado morto/poco" virtual (indice a->n).
+ * ==============================================================================
+ */
+
 /* Retorna o proximo estado de 'a' com o simbolo 'c', tratando estado morto/poco */
 static int proximoEstado(const AFD *a, int p, char c) {
+  /* Se o estado já é o estado morto (índice a->n) ou inválido, permanece nele */
   if (p < 0 || p >= a->n)
     return a->n; /* Estado morto */
 
+  /* Procura o símbolo 'c' no alfabeto do automato */
   for (int s = 0; s < a->m; s++) {
     if (a->alfabeto[s] == c) {
       int d = a->delta[p][s];
+      /* Se a transição existir, retorna o destino; caso contrário, vai para o estado morto */
       return (d >= 0 && d < a->n) ? d : a->n;
     }
   }
-  return a->n; /* Simbolo nao presente ou transicao indefinida */
+  return a->n; /* Simbolo nao presente no alfabeto deste automato -> estado morto */
 }
 
 int unirAFDs(const AFD *a1, const AFD *a2, AFD *saida) {
   if (!a1 || !a2 || !saida)
     return 0;
 
-  /* 1) Alfabeto unificado */
+  /* --------------------------------------------------------------------------
+   * PASSO 1: Unificacao dos alfabetos (Sigma = Sigma1 U Sigma2)
+   * Garante que o AFD resultante reconheca simbolos de ambos os automatos.
+   * -------------------------------------------------------------------------- */
   char alf[MAX_SIMBOLOS];
   int m = 0;
   for (int i = 0; i < a1->m; i++)
@@ -45,7 +72,11 @@ int unirAFDs(const AFD *a1, const AFD *a2, AFD *saida) {
     }
   }
 
-  /* 2) Mapeamento de pares (p, q) para id de estado no AFD resultante */
+  /* --------------------------------------------------------------------------
+   * PASSO 2: Mapeamento de pares (p, q) -> ID do novo estado no AFD da uniao
+   * mapa[p][q] armazena o indice (0 .. saida->n - 1) atribuido ao par (p, q).
+   * O indice 'a->n' representa o estado morto (por isso a dimensao + 1).
+   * -------------------------------------------------------------------------- */
   int mapa[MAX_ESTADOS + 1][MAX_ESTADOS + 1];
   for (int i = 0; i <= a1->n; i++) {
     for (int j = 0; j <= a2->n; j++) {
@@ -53,9 +84,11 @@ int unirAFDs(const AFD *a1, const AFD *a2, AFD *saida) {
     }
   }
 
+  /* Filas para BFS dos componentes dos pares: qp armazena p, qq armazena q */
   int qp[MAX_ESTADOS], qq[MAX_ESTADOS];
   int ini = 0, fim = 0;
 
+  /* Inicializacao do AFD de saida */
   saida->n = 0;
   saida->m = m;
   saida->inicial = 0;
@@ -68,35 +101,42 @@ int unirAFDs(const AFD *a1, const AFD *a2, AFD *saida) {
       saida->delta[i][s] = -1;
   }
 
-  /* Estado inicial do produto (q0_1, q0_2) */
+  /* Registra o estado inicial da uniao: par (q0_1, q0_2) */
   mapa[a1->inicial][a2->inicial] = saida->n++;
   qp[fim] = a1->inicial;
   qq[fim] = a2->inicial;
   fim++;
 
-  /* 3) BFS: constroi apenas os pares alcancaveis */
+  /* --------------------------------------------------------------------------
+   * PASSO 3: BFS (Busca em Largura) para construir apenas estados alcancaveis
+   * -------------------------------------------------------------------------- */
   while (ini < fim) {
     int u = ini++;
     int p = qp[u], q = qq[u];
 
-    /* Uniao: aceita se p in F1 OU q in F2 */
+    /* CRITERIO DE ACEITACAO DA UNIAO:
+     * O par (p, q) aceita se a palavra e aceita por M1 OU por M2.
+     * Logo, se p in F1 OU q in F2, o estado u no AFD resultante e final. */
     int f1 = (p < a1->n && a1->final[p]);
     int f2 = (q < a2->n && a2->final[q]);
     saida->final[u] = (f1 || f2) ? 1 : 0;
 
+    /* Para cada simbolo do alfabeto unificado, calcula a transicao paralela */
     for (int s = 0; s < m; s++) {
       int np = proximoEstado(a1, p, alf[s]);
       int nq = proximoEstado(a2, q, alf[s]);
 
+      /* Se o par destino (np, nq) ainda nao foi descoberto, cria um novo estado */
       if (mapa[np][nq] == -1) {
         if (saida->n >= MAX_ESTADOS)
-          return 0;
+          return 0; /* Limite de capacidade excedido */
         int id = saida->n++;
         mapa[np][nq] = id;
         qp[fim] = np;
         qq[fim] = nq;
         fim++;
       }
+      /* Define a transicao deterministica delta(u, alf[s]) = (np, nq) */
       saida->delta[u][s] = mapa[np][nq];
     }
   }

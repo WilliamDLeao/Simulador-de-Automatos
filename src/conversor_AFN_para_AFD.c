@@ -15,6 +15,11 @@ static int obterIndiceSimbolo(const AFN *a, char c) {
   return -1;
 }
 
+/*
+ * Adiciona a transicao nao-deterministica: origem --sim--> destino.
+ * No AFN, o conjunto de destinos e representado por uma mascara de bits (bitmask):
+ * o bit 'd' e ligado via operacao bitwise OR: (1ULL << d).
+ */
 static int adicionarTransicao(AFN *a, int o, char sim, int d) {
   int s = obterIndiceSimbolo(a, sim);
   if (o < 0 || o >= a->n || d < 0 || d >= a->n) {
@@ -25,6 +30,7 @@ static int adicionarTransicao(AFN *a, int o, char sim, int d) {
     printf("Simbolo '%c' nao pertence ao alfabeto.\n", sim);
     return 0;
   }
+  /* Ativa o bit correspondente ao estado destino 'd' */
   a->trans[o][s] |= (1ULL << d);
   return 1;
 }
@@ -252,64 +258,117 @@ void imprimirAFN(const AFN *a) {
   }
 }
 
+/*
+ * ==============================================================================
+ * ALGORITMO: CONVERSOR AFN PARA AFD (CONSTRUCAO DE SUBCONJUNTOS / POWERSET)
+ * ==============================================================================
+ * Teoria:
+ *   Em um AFN, a partir de um estado e lendo um simbolo, e possivel atingir zero,
+ *   um ou multiplos estados simultaneamente.
+ *   O Algoritmo de Construcao de Subconjuntos (Subset Construction) converte esse
+ *   comportamento em um AFD deterministico equivalente onde:
+ *     1. Cada estado no AFD representa um subconjunto de estados do AFN.
+ *        Se o AFN tem N estados, ha no maximo 2^N subconjuntos possiveis (potencia).
+ *     2. Representacao computacional: cada subconjunto e codificado como uma mascara
+ *        de bits (uint64_t sub[k]), onde o bit 'e' ativo indica que q_e in subconjunto.
+ *     3. Estado Inicial do AFD: subconjunto contendo apenas o estado inicial do AFN {q0}.
+ *     4. Transicao no AFD: para um subconjunto S e simbolo 'a', o novo estado e a uniao
+ *        das transicoes de todos os elementos de S com 'a':
+ *           delta_AFD(S, a) = U_{e in S} delta_AFN(e, a)
+ *     5. Estados Finais do AFD: qualquer subconjunto que contenha pelo menos um estado
+ *        final do AFN e marcado como estado final no AFD (S intersect F_AFN != vazio).
+ *     6. Exploracao via BFS: processa apenas os subconjuntos efetivamente alcancaveis
+ *        a partir do estado inicial, evitando gerar estados inuteis.
+ * ==============================================================================
+ */
 int converterAFNparaAFD(const AFN *afn, AFD *dfa) {
+  /* Inicializa dados basicos do AFD resultante */
   dfa->n = 0;
   dfa->m = afn->m;
   dfa->inicial = 0;
   for (int s = 0; s < afn->m; s++)
     dfa->alfabeto[s] = afn->alfabeto[s];
 
+  /* Inicializa matriz de transicoes delta com -1 (transicao indefinida/sem destino) */
   for (int i = 0; i < MAX_ESTADOS; i++) {
     dfa->final[i] = 0;
     for (int s = 0; s < afn->m; s++)
       dfa->delta[i][s] = -1;
   }
 
+  /* sub[k] guarda a bitmask do subconjunto de estados do AFN representado pelo estado k do AFD */
   uint64_t sub[MAX_ESTADOS];
-  uint64_t mask_ini = (1ULL << afn->inicial);
 
+  /* --------------------------------------------------------------------------
+   * PASSO 1: Criar o estado inicial do AFD correspondente a {afn->inicial}
+   * -------------------------------------------------------------------------- */
+  uint64_t mask_ini = (1ULL << afn->inicial);
   sub[0] = mask_ini;
   dfa->n = 1;
+
+  /* Se o estado inicial do AFN for final, o estado 0 do AFD tambem e final */
   dfa->final[0] = (mask_ini & afn->finais_mask) ? 1 : 0;
 
+  /* Fila para processamento dos subconjuntos alcancaveis em ordem BFS */
   int fila[MAX_ESTADOS];
   int ini = 0, fim = 0;
-  fila[fim++] = 0;
+  fila[fim++] = 0; /* Enfileira o estado inicial */
 
+  /* --------------------------------------------------------------------------
+   * PASSO 2: Loop BFS - expandir transicoes para cada subconjunto descoberto
+   * -------------------------------------------------------------------------- */
   while (ini < fim) {
-    int u = fila[ini++];
-    uint64_t mask_u = sub[u];
+    int u = fila[ini++];       /* Indice do estado do AFD sendo processado */
+    uint64_t mask_u = sub[u];  /* Subconjunto de estados do AFN que 'u' representa */
 
+    /* Para cada simbolo do alfabeto: calcular uniao dos destinos no AFN */
     for (int j = 0; j < afn->m; j++) {
-      uint64_t dest = 0;
+      uint64_t dest = 0; /* Acumula o subconjunto de estados destinos (uniao) */
+
+      /* Para cada estado 'e' presente no subconjunto mask_u */
       for (int e = 0; e < afn->n; e++) {
-        if (mask_u & (1ULL << e))
+        if (mask_u & (1ULL << e)) {
+          /* Operacao de uniao de conjuntos usando bitwise OR */
           dest |= afn->trans[e][j];
+        }
       }
 
+      /* Se nao ha transicoes definidas para nenhum estado com esse simbolo (conjunto vazio) */
       if (dest == 0)
         continue;
 
+      /* Verifica se esse subconjunto de estados 'dest' ja foi criado anteriormente no AFD */
       int idx = -1;
       for (int k = 0; k < dfa->n; k++) {
         if (sub[k] == dest) {
-          idx = k;
+          idx = k; /* Subconjunto ja existe sob o rotulo de estado 'k' */
           break;
         }
       }
 
+      /* Se e um subconjunto novo, registra como um novo estado no AFD */
       if (idx == -1) {
         if (dfa->n >= MAX_ESTADOS)
-          return 0;
+          return 0; /* Limite de estados do AFD excedido */
+
         idx = dfa->n++;
         sub[idx] = dest;
+
+        /* CRITERIO DE ACEITACAO:
+         * Se o subconjunto contiver ao menos um estado final do AFN,
+         * o novo estado do AFD sera final (dest & finais_mask != 0). */
         dfa->final[idx] = (dest & afn->finais_mask) ? 1 : 0;
+
+        /* Adiciona o novo estado na fila para explorar suas transicoes posteriormente */
         fila[fim++] = idx;
       }
+
+      /* Registra a transicao deterministica no AFD: delta_AFD(u, j) = idx */
       dfa->delta[u][j] = idx;
     }
   }
-  return 1;
+
+  return 1; /* Conversao realizada com sucesso */
 }
 
 void menuConversorAFNparaAFD(void) {
