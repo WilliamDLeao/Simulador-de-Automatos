@@ -9,6 +9,10 @@
 #include <stdio.h>
 #include <string.h>
 
+/*
+ * Confere quantidades, estado inicial, alfabeto sem repeticoes e destinos do AFD.
+ * Aceita -1 como transicao ausente. Retorna 1 se os dados permitem construir o produto.
+ */
 static int valido(const AFD *a) {
   if (!a || a->n < 1 || a->n > MAX_ESTADOS || a->m < 1 ||
       a->m > MAX_SIMBOLOS || a->inicial < 0 || a->inicial >= a->n)
@@ -22,7 +26,11 @@ static int valido(const AFD *a) {
   return 1;
 }
 
-/* -1 representa o poco implicito: rejeita e permanece no poco. */
+/*
+ * Calcula um movimento do AFD procurando c pelo caractere no alfabeto.
+ * Retorna -1 se a transicao ou o simbolo faltar. A partir de -1, continua em -1.
+ * Esse valor representa um poco implicito que rejeita qualquer continuacao.
+ */
 static int passo(const AFD *a, int p, char c) {
   if (p < 0) return -1;
   for (int s = 0; s < a->m; ++s)
@@ -30,6 +38,11 @@ static int passo(const AFD *a, int p, char c) {
   return -1;
 }
 
+/*
+ * Constroi o produto alcancavel dos AFDs, acompanhando os dois com a mesma palavra.
+ * Cada estado do resultado guarda um par (p,q) e aceita quando ambos os componentes aceitam.
+ * Monta tudo em r e copia para *saida apenas no sucesso. Retorna 0 em dados invalidos ou limite.
+ */
 int intersectarAFDs(const AFD *a1, const AFD *a2, AFD *saida) {
   AFD r = {0};
   int pares1[MAX_ESTADOS], pares2[MAX_ESTADOS];
@@ -51,10 +64,13 @@ int intersectarAFDs(const AFD *a1, const AFD *a2, AFD *saida) {
   /* Busca em largura: o vetor de pares tambem funciona como fila. */
   for (int u = 0; u < r.n; ++u) {
     int p = pares1[u], q = pares2[u];
+    /* Um par e final quando os dois chegam a finais apos as mesmas letras.
+     * Os testes p/q >= 0 tambem protegem o acesso ao vetor quando ha poco. */
     r.final[u] = p >= 0 && q >= 0 && a1->final[p] && a2->final[q];
     for (int s = 0; s < r.m; ++s) {
       int np = passo(a1, p, r.alfabeto[s]);
       int nq = passo(a2, q, r.alfabeto[s]);
+      /* Reutiliza o numero de um par conhecido; pares novos entram no fim da fila. */
       int v = 0;
       while (v < r.n && (pares1[v] != np || pares2[v] != nq)) ++v;
       if (v == r.n) {
@@ -66,13 +82,20 @@ int intersectarAFDs(const AFD *a1, const AFD *a2, AFD *saida) {
       r.delta[u][s] = v;
     }
   }
+  /* A atribuicao final entrega um produto completo, inclusive se saida for uma entrada. */
   *saida = r;
   return 1;
 }
 
+/*
+ * Confere os limites do AFN, os simbolos e as mascaras de bits dos destinos.
+ * Tambem compara o vetor final com finais_mask, pois ambos descrevem os mesmos finais.
+ * Retorna 1 quando as duas representacoes estao coerentes e os bits apontam para estados existentes.
+ */
 static int validoAFN(const AFN *a) {
   if (!a || a->n < 1 || a->n > MAX_AFN_ESTADOS || a->m < 1 ||
       a->m > MAX_SIMBOLOS || a->inicial < 0 || a->inicial >= a->n) return 0;
+  /* Com 64 estados usamos todos os bits diretamente; deslocar por 64 seria indefinido em C. */
   uint64_t permitidos = a->n == 64 ? UINT64_MAX : (UINT64_C(1) << a->n) - 1;
   uint64_t finais = 0;
   for (int p = 0; p < a->n; ++p) {
@@ -90,6 +113,11 @@ static int validoAFN(const AFN *a) {
   return 1;
 }
 
+/*
+ * Oferece a interseccao a outros modulos a partir de dois AFNs sem lambda.
+ * Valida, determiniza e completa os dois, entao chama intersectarAFDs.
+ * A cadeia de && para na primeira falha e devolve 0; o sucesso devolve 1.
+ */
 int intersectarAFNs(const AFN *a1, const AFN *a2, AFD *saida) {
   AFD d1, d2;
   if (!saida || !validoAFN(a1) || !validoAFN(a2)) return 0;
@@ -97,12 +125,20 @@ int intersectarAFNs(const AFN *a1, const AFN *a2, AFD *saida) {
          determinizarAFNCompleto(a2, &d2) && intersectarAFDs(&d1, &d2, saida);
 }
 
+/*
+ * Consome ate ENTER ou EOF no terminal, inclusive a quebra deixada por scanf.
+ * Faz a passagem entre leitores baseados em scanf e os menus que usam fgets.
+ */
 static void descartarLinha(void) {
   int c;
   while ((c = getchar()) != '\n' && c != EOF) {}
 }
 
-/* 1 = linha inteira; 0 = EOF; -1 = linha longa descartada. */
+/*
+ * Le uma linha de um arquivo ou do terminal e remove CR/LF ao final.
+ * Retorna 1 para linha inteira, 0 para fim de entrada e -1 para linha longa descartada.
+ * O chamador decide se pede outra resposta ou rejeita o arquivo.
+ */
 static int lerLinha(FILE *f, char *buf, int tamanho) {
   if (!fgets(buf, tamanho, f)) return 0;
   if (!strchr(buf, '\n') && !feof(f)) {
@@ -114,6 +150,11 @@ static int lerLinha(FILE *f, char *buf, int tamanho) {
   return 1;
 }
 
+/*
+ * Converte um token inteiro com strtol e verifica a faixa de zero ate maximo.
+ * Exige que a conversao termine no fim do texto e retorna 0 em qualquer erro.
+ * Retorna 1 e preenche *valor depois de conferir a entrada.
+ */
 static int inteiro(const char *s, int maximo, int *valor) {
   char *fim;
   if (!s || !*s) return 0;
@@ -124,8 +165,11 @@ static int inteiro(const char *s, int maximo, int *valor) {
   return 1;
 }
 
-/* Formato do grupo, com validacao estrita para nao ignorar transicoes ruins.
-   Aceita comentarios em linha propria e varios destinos por linha. */
+/*
+ * Le o TXT de AFN por etapas e aceita comentarios em linha propria e varios destinos por seta.
+ * O cabecalho informa estados, alfabeto, inicial e finais; as arestas seguem ate EOF.
+ * Monta um AFN temporario e entrega em *a apos validar tudo. Retorna 0 ao rejeitar o arquivo.
+ */
 static int lerArquivo(const char *nome, AFN *a) {
   FILE *f = fopen(nome, "r");
   if (!f) { printf("Nao foi possivel abrir '%s'.\n", nome); return 0; }
@@ -143,6 +187,7 @@ static int lerArquivo(const char *nome, AFN *a) {
       tokens[nt++] = t;
     }
     if (!ok || nt == 0) { ok = 0; break; }
+    /* Etapas 0..3 correspondem as quatro linhas do cabecalho. */
     if (etapa == 0) {
       ok = nt == 2 && inteiro(tokens[0], MAX_AFN_ESTADOS, &r.n) && r.n > 0 &&
            inteiro(tokens[1], MAX_SIMBOLOS, &r.m) && r.m > 0;
@@ -163,6 +208,7 @@ static int lerArquivo(const char *nome, AFN *a) {
         if (ok) { r.final[q] = 1; r.finais_mask |= UINT64_C(1) << q; }
       }
     } else {
+      /* Cada destino liga um bit. O OR preserva os destinos ja lidos para a mesma seta. */
       int origem, s = 0;
       ok = nt >= 3 && inteiro(tokens[0], r.n - 1, &origem) && strlen(tokens[1]) == 1;
       if (ok) {
@@ -189,6 +235,11 @@ static int lerArquivo(const char *nome, AFN *a) {
   return 1;
 }
 
+/*
+ * Recebe um dos operandos da interseccao por teclado, TXT ou JSON.
+ * O numero identifica M1/M2 nas perguntas e na selecao do objeto do JSON.
+ * Repete as tentativas de arquivo/entrada invalida e retorna 0 ao cancelar ou acabar a entrada.
+ */
 static int lerEntrada(int numero, AFN *a) {
   int opcao;
   char nome[1024];
@@ -242,6 +293,11 @@ static int lerEntrada(int numero, AFN *a) {
   }
 }
 
+/*
+ * Ponto de entrada chamado pelo case 7 do menu principal.
+ * Carrega os operandos, prepara os AFDs, calcula o produto e oferece testes e exportacao.
+ * Guarda os AFDs determinados para mostrar etapas e comparar as palavras com o resultado.
+ */
 void menuInterseccaoAutomatos(void) {
   AFN a1, a2, equivalente = {0};
   AFD d1, d2, resultado, minimo;
@@ -292,6 +348,8 @@ void menuInterseccaoAutomatos(void) {
     puts("Operacao cancelada ou entrada invalida. Retornando ao menu.");
     return;
   }
+  /* A determinização transforma conjuntos de estados em estados do AFD.
+   * Completar as transicoes explicita o poco antes de montar os pares. */
   if (!determinizarAFNCompleto(&a1, &d1) || !determinizarAFNCompleto(&a2, &d2) ||
       !intersectarAFDs(&d1, &d2, &resultado)) {
     printf("Interseccao excede os limites: %d estados / %d simbolos.\n",
@@ -302,6 +360,7 @@ void menuInterseccaoAutomatos(void) {
   int finais = 0;
   for (int i = 0; i < resultado.n; ++i) finais += !!resultado.final[i];
   if (!finais) puts("Linguagem vazia: nenhum estado final alcancavel.");
+  /* As versoes equivalente e minimizada sao alternativas de exibicao/exportacao. */
   int tem_afn = converterAFDparaAFN(&resultado, &equivalente);
   int tem_minimo = minimizarAFD(&resultado, &minimo);
   for (;;) {
@@ -344,6 +403,7 @@ void menuInterseccaoAutomatos(void) {
         char *w = linha;
         if (*w == '=') ++w;
         else if (!strcmp(w, "_") || !strcmp(w, "lambda") || !strcmp(w, "vazio")) *w = 0;
+        /* As tres simulacoes recebem a mesma palavra. A interseccao deve coincidir com r1 E r2. */
         int r1 = simularPalavraAFD(&d1, w), r2 = simularPalavraAFD(&d2, w);
         int ri = simularPalavraAFD(&resultado, w);
         printf("-> Palavra \"%s\":\n", *w ? w : "<vazia>");
@@ -356,6 +416,7 @@ void menuInterseccaoAutomatos(void) {
     } else {
       if (op == 3 && !tem_afn) { puts("AFN indisponivel: limite de 64 estados."); continue; }
       if (op == 4 && !tem_minimo) { puts("AFD minimizado indisponivel."); continue; }
+      /* A escolha 4 aponta para a versao minimizada; as demais usam o produto. */
       const AFD *salvar = op == 4 ? &minimo : &resultado;
       if (op != 3 && salvar->n >= MAX_ESTADOS) {
         puts("Leitor AFD do projeto aceita ate 99 estados. Tente salvar o minimizado (4).");
@@ -374,6 +435,7 @@ void menuInterseccaoAutomatos(void) {
       char *extensao = strrchr(linha, '.');
       if (extensao && (!strcmp(extensao, ".txt") || !strcmp(extensao, ".json"))) *extensao = 0;
       if (!linha[0]) continue;
+      /* No modo ambos, cada formato e gravado com sua propria extensao. */
       for (int tipo = 1; tipo <= 2; ++tipo) {
         if (formato != 3 && formato != tipo) continue;
         char caminho[1030];

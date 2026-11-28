@@ -12,6 +12,8 @@ int intersectarAFDs(const AFD *a1, const AFD *a2, AFD *saida);
 /* Aceita AFNs sem lambda (AFDs tambem), determiniza e calcula a interseccao.
    Mesma garantia de saida intacta em erro. Entradas: ate 64 estados. */
 int intersectarAFNs(const AFN *a1, const AFN *a2, AFD *saida);
+/* Entrada publica da opcao 7. Le os dois AFs, calcula a interseccao e
+ * oferece simulacao de palavras, exibicao das etapas e exportacao dos resultados. */
 void menuInterseccaoAutomatos(void);
 
 #endif
