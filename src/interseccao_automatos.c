@@ -309,9 +309,9 @@ void menuInterseccaoAutomatos(void) {
     char linha[1024];
     puts("\nOpcoes adicionais:");
     puts("1 - Testar palavras em M1, M2 e na Interseccao");
-    puts("2 - Salvar AFD Interseccao em arquivo .txt");
-    puts("3 - Salvar AFN Interseccao equivalente em arquivo .txt");
-    puts("4 - Salvar AFD Interseccao minimizado em arquivo .txt");
+    puts("2 - Salvar AFD Interseccao (.txt / .json)");
+    puts("3 - Salvar AFN Interseccao equivalente (.txt / .json)");
+    puts("4 - Salvar AFD Interseccao minimizado (.txt / .json)");
     puts("5 - Ver etapas da construcao");
     puts("0 - Voltar ao menu principal");
     printf("Escolha: ");
@@ -361,21 +361,37 @@ void menuInterseccaoAutomatos(void) {
         puts("Leitor AFD do projeto aceita ate 99 estados. Tente salvar o minimizado (4).");
         continue;
       }
-      printf("Caminho para salvar (sem aspas): ");
+      puts(op == 3 ? "\nDeseja exportar este AFN?" : "\nDeseja exportar este AFD?");
+      puts("1 - Exportar como .txt\n2 - Exportar como .json\n3 - Exportar como .txt e .json\n0 - Nao exportar");
+      printf("Opcao: ");
+      int formato;
       if (lerLinha(stdin, linha, sizeof linha) != 1) { if (feof(stdin)) return; continue; }
-      FILE *existente = fopen(linha, "r");
-      if (existente) {
-        fclose(existente);
-        puts("Arquivo ja existe. Escolha outro nome para preservar seu conteudo.");
-        continue;
+      if (!inteiro(linha, 3, &formato)) { puts("Opcao invalida."); continue; }
+      if (!formato) continue;
+      printf("Nome base do arquivo (sem aspas; ENTER para cancelar): ");
+      if (lerLinha(stdin, linha, sizeof linha) != 1) { if (feof(stdin)) return; continue; }
+      if (!linha[0]) continue;
+      char *extensao = strrchr(linha, '.');
+      if (extensao && (!strcmp(extensao, ".txt") || !strcmp(extensao, ".json"))) *extensao = 0;
+      if (!linha[0]) continue;
+      for (int tipo = 1; tipo <= 2; ++tipo) {
+        if (formato != 3 && formato != tipo) continue;
+        char caminho[1030];
+        snprintf(caminho, sizeof caminho, "%s%s", linha, tipo == 1 ? ".txt" : ".json");
+        FILE *existente = fopen(caminho, "r");
+        if (existente) {
+          fclose(existente);
+          printf("Arquivo '%s' ja existe. Escolha outro nome.\n", caminho);
+          continue;
+        }
+        int ok;
+        if (tipo == 2)
+          ok = op == 3 ? exportarAFNParaJson(caminho, &equivalente, "automato1") : exportarAFDParaJson(caminho, salvar, "automato1");
+        else
+          ok = op == 3 ? salvarAFNEmArquivo(caminho, &equivalente) : salvarAFDEmArquivo(caminho, salvar);
+        if (ok) printf("Resultado salvo em '%s'.\n", caminho);
       }
-      int ok;
-      if (strstr(linha, ".json") != NULL) {
-        ok = op == 3 ? exportarAFNParaJson(linha, &equivalente, "autômato1") : exportarAFDParaJson(linha, salvar, "autômato1");
-      } else {
-        ok = op == 3 ? salvarAFNEmArquivo(linha, &equivalente) : salvarAFDEmArquivo(linha, salvar);
-      }
-      if (ok) printf("Resultado salvo em '%s'.\n", linha);
+
     }
   }
 }

@@ -355,6 +355,41 @@ static int gravar_afn(FILE *arquivo, const Automato *a) {
     return !ferror(arquivo);
 }
 
+
+/* A representacao dinamica deste modulo permite ate 100 estados. */
+static int gravar_json(FILE *arquivo, const Automato *a) {
+    fputs("{\n  \"automato1\": {\n    \"alfabeto\": [", arquivo);
+    for (int s = 0; s < a->m; ++s) {
+        unsigned char c = (unsigned char)a->alfabeto[s];
+        if (s) fputs(", ", arquivo);
+        if (c == '"' || c == '\\') fprintf(arquivo, "\"\\%c\"", c);
+        else fprintf(arquivo, "\"%c\"", c);
+    }
+    fputs("],\n    \"estados\": [", arquivo);
+    for (int q = 0; q < a->n; ++q)
+        fprintf(arquivo, "%s\"Q%d\"", q ? ", " : "", q);
+    fputs("],\n    \"estados finais\": [", arquivo);
+    int primeiro = 1;
+    for (int q = 0; q < a->n; ++q) if (a->finais[q]) {
+        fprintf(arquivo, "%s\"Q%d\"", primeiro ? "" : ", ", q);
+        primeiro = 0;
+    }
+    fprintf(arquivo, "],\n    \"estados iniciais\": [\"Q%d\"],\n    \"transições\": [", a->inicial);
+    primeiro = 1;
+    for (int q = 0; q < a->n; ++q)
+        for (int s = 0; s < a->m; ++s)
+            for (int d = 0; d < a->n; ++d) if (D(a,s,q,d)) {
+                fprintf(arquivo, "%s\n      [\"Q%d\", \"Q%d\", \"", primeiro ? "" : ",", q, d);
+                unsigned char c = (unsigned char)a->alfabeto[s];
+                if (c == '"' || c == '\\') fputc('\\', arquivo);
+                fputc(c, arquivo);
+                fputs("\"]", arquivo);
+                primeiro = 0;
+            }
+    fputs("\n    ]\n  }\n}\n", arquivo);
+    return !ferror(arquivo);
+}
+
 static FILE *criar_arquivo_novo(const char *nome) {
 #ifdef _WIN32
     int fd = _open(nome, _O_WRONLY | _O_CREAT | _O_EXCL | _O_TEXT,
@@ -370,28 +405,33 @@ static FILE *criar_arquivo_novo(const char *nome) {
 
 static void oferecer_exportacao(const Automato *resultado) {
     int escolha;
-    if (!inteiro("\n1 - Salvar AFN em .txt | 0 - Voltar ao menu: ", 0, 1, &escolha)
-        || escolha == 0) return;
-    for (;;) {
-        char nome[1024];
-        printf("Nome do arquivo a ser salvo (ex: resultado.txt) ou (ENTER para cancelar): ");
-        fflush(stdout);
-        if (!linha(nome, sizeof nome)) return;
-        nome[strcspn(nome, "\r\n")] = '\0';
-        if (!nome[0]) return;
+    puts("\nDeseja exportar este AFN?");
+    puts("1 - Exportar como .txt\n2 - Exportar como .json\n3 - Exportar como .txt e .json\n0 - Nao exportar");
+    if (!inteiro("Opcao: ", 0, 3, &escolha) || escolha == 0) return;
+    char base[1024], nome[1030];
+    printf("Nome base do arquivo (ENTER para cancelar): ");
+    fflush(stdout);
+    if (!linha(base, sizeof base)) return;
+    base[strcspn(base, "\r\n")] = 0;
+    if (!base[0]) return;
+    char *extensao = strrchr(base, '.');
+    if (extensao && (!strcmp(extensao, ".txt") || !strcmp(extensao, ".json"))) *extensao = 0;
+    if (!base[0]) return;
+    for (int formato = 1; formato <= 2; ++formato) {
+        if (escolha != 3 && escolha != formato) continue;
+        snprintf(nome, sizeof nome, "%s%s", base, formato == 1 ? ".txt" : ".json");
         FILE *arquivo = criar_arquivo_novo(nome);
         if (!arquivo) {
             perror("Nao foi possivel criar o arquivo");
             continue;
         }
-        int ok = gravar_afn(arquivo, resultado);
+        int ok = formato == 1 ? gravar_afn(arquivo, resultado) : gravar_json(arquivo, resultado);
         if (fclose(arquivo) != 0) ok = 0;
-        if (ok) {
-            printf("AFN salvo em '%s'.\n", nome);
-            return;
+        if (ok) printf("AFN salvo em '%s'.\n", nome);
+        else {
+            remove(nome);
+            puts("Falha ao gravar o arquivo.");
         }
-        remove(nome);
-        puts("Falha ao gravar. Escolha outro caminho.");
     }
 }
 
