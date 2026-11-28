@@ -30,6 +30,8 @@ static void parse_secao(const char *txt, AutomatoJson *a) {
   if (p) {
     while (*p && *p != '[')
       p++;
+    if (*p == '[')
+      p++; /* pula o '[': sem isso uma lista vazia "[]" le a chave seguinte */
     while (*p && *p != ']') {
       if (ler_str(&p, s) && s[0]) {
         if (a->m < JSON_MAX_SIMBOLOS)
@@ -48,6 +50,8 @@ static void parse_secao(const char *txt, AutomatoJson *a) {
   if (p) {
     while (*p && *p != '[')
       p++;
+    if (*p == '[')
+      p++; /* pula o '[': sem isso uma lista vazia "[]" le a chave seguinte */
     while (*p && *p != ']') {
       if (ler_str(&p, s)) {
         if (a->n < JSON_MAX_ESTADOS) {
@@ -67,6 +71,8 @@ static void parse_secao(const char *txt, AutomatoJson *a) {
   if (p) {
     while (*p && *p != '[')
       p++;
+    if (*p == '[')
+      p++; /* pula o '[': sem isso uma lista vazia "[]" le a chave seguinte */
     while (*p && *p != ']') {
       if (ler_str(&p, s)) {
         if (a->qtd_iniciais < JSON_MAX_ESTADOS)
@@ -85,6 +91,8 @@ static void parse_secao(const char *txt, AutomatoJson *a) {
   if (p) {
     while (*p && *p != '[')
       p++;
+    if (*p == '[')
+      p++; /* pula o '[': sem isso uma lista vazia "[]" le a chave seguinte */
     while (*p && *p != ']') {
       if (ler_str(&p, s)) {
         if (a->qtd_finais < JSON_MAX_ESTADOS)
