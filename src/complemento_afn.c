@@ -1,3 +1,23 @@
+/* ==========================================================================
+   complemento_afn.c - Implementacao do complemento formal de AFN (Opcao 9)
+
+   FUNDAMENTO TEORICO
+   ------------------
+   Para obter o complemento L(M_comp) = Sigma* \ L(M) de um AFN M, nao basta
+   trocar estados finais por nao-finais diretamente no AFN, pois o nao
+   determinismo permite que uma mesma palavra tenha caminhos aceitadores e
+   rejeitadores simultaneamente.
+
+   O algoritmo implementado executa:
+   1) Determinizacao por construcao de subconjuntos (converterAFNparaAFD);
+   2) Completamento da funcao delta com estado morto/poco nao-final, caso haja
+      alguma transicao indefinida (garantindo que toda palavra termine em um
+      estado bem definido);
+   3) Inversao dos estados de aceitacao (F' = Q \ F), o que e valido porque
+      num AFD completo cada palavra possui exatamente um caminho;
+   4) Conversao opcional de volta para a estrutura AFN e minimizacao via Moore.
+   ========================================================================== */
+
 #include "complemento_afn.h"
 #include "commons.h"
 #include "exportar_automato.h"
@@ -8,6 +28,19 @@
 #include <stdlib.h>
 #include <string.h>
 
+/* --------------------------------------------------------------------------
+   determinizarAFNCompleto: converte o AFN em um AFD equivalente e completo.
+   Como funciona:
+   1) Executa converterAFNparaAFD(afn, dfa_completo). Se o AFN exceder os
+      limites na construcao de subconjuntos, retorna 0;
+   2) Varre a tabela dfa_completo->delta[i][s] procurando qualquer entrada < 0
+      (transicao ausente);
+   3) Se houver transicoes ausentes, cria um estado morto/poco (nao-final) no
+      indice dfa_completo->n (se houver espaco em MAX_ESTADOS), aponta todas as
+      transicoes desse estado para ele proprio e redireciona toda transicao < 0
+      para o estado morto, incrementando dfa_completo->n.
+   Retorna 1 em sucesso ou 0 se exceder MAX_ESTADOS.
+   -------------------------------------------------------------------------- */
 int determinizarAFNCompleto(const AFN *afn, AFD *dfa_completo) {
   if (!converterAFNparaAFD(afn, dfa_completo)) {
     return 0;
@@ -53,6 +86,12 @@ int determinizarAFNCompleto(const AFN *afn, AFD *dfa_completo) {
   return 1;
 }
 
+/* --------------------------------------------------------------------------
+   inverterEstadosFinaisAFD: gera o complemento de um AFD completo (F' = Q \ F).
+   Como funciona: copia a estrutura *entrada para *saida (preservando n, m,
+   alfabeto, inicial e matriz delta) e percorre os estados 0 .. n - 1 invertendo
+   o vetor de aceitacao: se entrada->final[i] == 0 passa a 1; caso contrario, 0.
+   -------------------------------------------------------------------------- */
 void inverterEstadosFinaisAFD(const AFD *entrada, AFD *saida) {
   *saida = *entrada;
   for (int i = 0; i < saida->n; i++) {
@@ -60,6 +99,16 @@ void inverterEstadosFinaisAFD(const AFD *entrada, AFD *saida) {
   }
 }
 
+/* --------------------------------------------------------------------------
+   converterAFDparaAFN: converte um AFD para a representacao de AFN (bitmask).
+   Como funciona:
+   - Confere se dfa->n cabe nos 64 bits de uint64_t (MAX_AFN_ESTADOS);
+   - Copia n, m, inicial e alfabeto[];
+   - Para cada estado i, copia final[i] e ativa o bit i em finais_mask se final;
+   - Para cada par (i, s), converte o destino deterministico dfa->delta[i][s]
+     em uma mascara com um unico bit (1ULL << destino), ou 0 se delta < 0.
+   Retorna 1 em sucesso ou 0 se dfa->n > MAX_AFN_ESTADOS.
+   -------------------------------------------------------------------------- */
 int converterAFDparaAFN(const AFD *dfa, AFN *afn) {
   if (dfa->n > MAX_AFN_ESTADOS) {
     return 0;
@@ -90,6 +139,18 @@ int converterAFDparaAFN(const AFD *dfa, AFN *afn) {
   return 1;
 }
 
+/* --------------------------------------------------------------------------
+   complementarAFN: orquestra o calculo completo do complemento de um AFN.
+   Como funciona:
+   1) Chama determinizarAFNCompleto(afn, &dfa_total) para obter um AFD total;
+   2) Chama inverterEstadosFinaisAFD(&dfa_total, &dfa_result) para obter o AFD
+      que reconhece o complemento da linguagem;
+   3) Se afd_comp != NULL, copia dfa_result para *afd_comp;
+   4) Se afn_comp != NULL, converte dfa_result para AFN com converterAFDparaAFN
+      (retornando 0 apenas se o AFD complementar tiver mais de 64 estados e
+      afd_comp nao tiver sido solicitado).
+   Retorna 1 em sucesso ou 0 se a determinizacao/conversao falhar.
+   -------------------------------------------------------------------------- */
 int complementarAFN(const AFN *afn, AFD *afd_comp, AFN *afn_comp) {
   AFD dfa_total, dfa_result;
 
@@ -114,6 +175,14 @@ int complementarAFN(const AFN *afn, AFD *afd_comp, AFN *afn_comp) {
   return 1;
 }
 
+/* --------------------------------------------------------------------------
+   salvarAFDEmArquivo: grava um AFD em arquivo .txt no formato do simulador.
+   Como funciona: abre o arquivo para escrita e imprime sequencialmente:
+   1) 'n m'; 2) simbolos do alfabeto separados por espaco; 3) estado inicial;
+   4) contagem de finais seguida pelos indices dos estados finais; 5) todas as
+   transicoes validas (delta[i][s] >= 0) no formato 'origem simbolo destino'.
+   Retorna 1 em sucesso ou 0 se houver erro ao criar o arquivo.
+   -------------------------------------------------------------------------- */
 int salvarAFDEmArquivo(const char *nome, const AFD *a) {
   FILE *f = fopen(nome, "w");
   if (!f) {
@@ -158,6 +227,13 @@ int salvarAFDEmArquivo(const char *nome, const AFD *a) {
   return 1;
 }
 
+/* --------------------------------------------------------------------------
+   salvarAFNEmArquivo: grava um AFN em arquivo .txt no formato do simulador.
+   Como funciona: escreve n, m, alfabeto, estado inicial e lista de finais;
+   em seguida percorre cada estado i, simbolo s e possivel destino d (0..n-1),
+   emitindo 'i simbolo d' sempre que o bit d estiver ativo em a->trans[i][s].
+   Retorna 1 em sucesso ou 0 se falhar ao criar o arquivo.
+   -------------------------------------------------------------------------- */
 int salvarAFNEmArquivo(const char *nome, const AFN *a) {
   FILE *f = fopen(nome, "w");
   if (!f) {
@@ -204,6 +280,14 @@ int salvarAFNEmArquivo(const char *nome, const AFN *a) {
   return 1;
 }
 
+/* --------------------------------------------------------------------------
+   simularPalavraAFD: testa se uma palavra pertence a linguagem do AFD 'a'.
+   Como funciona: parte de atual = a->inicial e percorre os caracteres de
+   'palavra' (pulando '\r' e '\n'). Para cada caractere c, procura seu indice
+   's' em a->alfabeto[]; se nao existir, retorna -1. Atualiza atual com
+   a->delta[atual][s]; se for negativo, retorna 0 (rejeita). Ao terminar a
+   string, retorna 1 se a->final[atual] == 1, ou 0 caso contrario.
+   -------------------------------------------------------------------------- */
 int simularPalavraAFD(const AFD *a, const char *palavra) {
   int atual = a->inicial;
   int tam = (int)strlen(palavra);
@@ -230,6 +314,19 @@ int simularPalavraAFD(const AFD *a, const char *palavra) {
   return (a->final[atual] == 1) ? 1 : 0;
 }
 
+/* --------------------------------------------------------------------------
+   menuComplementoAFN: interface interativa da Opcao 9 do menu principal.
+   Como funciona:
+   1) Exibe o resumo teorico e le o AFN de entrada (teclado, .txt ou .json);
+   2) Executa determinizarAFNCompleto (para exibir o AFD completo intermediario)
+      e complementarAFN (gerando dfa_comp e afn_comp);
+   3) Tambem aplica minimizarAFD(&dfa_comp, &dfa_min) para mostrar o AFD
+      complementar minimo via algoritmo de Moore;
+   4) Entra em um submenu pos-calculo onde o usuario pode testar palavras
+      comparando aceitacao/rejeicao entre o AFD original completo e o
+      complementar (via simularPalavraAFD) ou exportar os resultados para
+      arquivos .txt e .json.
+   -------------------------------------------------------------------------- */
 void menuComplementoAFN(void) {
   AFN afn_orig;
   AFD dfa_completo, dfa_comp, dfa_min;
