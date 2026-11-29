@@ -3,6 +3,8 @@
 #include <stdlib.h>
 #include <string.h>
 
+/* Lê a próxima string entre aspas duplas a partir de *p, grava em 'out'
+   e avança *p para depois da aspa final. Retorna 1 se leu, 0 se chegou ao fim. */
 static int ler_str(const char **p, char *out) {
   while (**p && **p != '"')
     (*p)++;
@@ -18,10 +20,14 @@ static int ler_str(const char **p, char *out) {
   return 1;
 }
 
+/* Converte o identificador textual de um estado (ex.: "Q0", "q1" ou "1")
+   para o seu índice numérico inteiro. */
 static int estado_id(const char *s) {
   return (s[0] == 'Q' || s[0] == 'q') ? atoi(s + 1) : atoi(s);
 }
 
+/* Faz o parse de um bloco JSON de autômato ('txt') e preenche 'a' com
+   linguagem, alfabeto, estados, iniciais, finais e transições. */
 static void parse_secao(const char *txt, AutomatoJson *a) {
   char s[128];
   const char *p;
@@ -150,6 +156,8 @@ static void parse_secao(const char *txt, AutomatoJson *a) {
   }
 }
 
+/* Extrai um objeto JSON completo ('{' até o '}' correspondente, respeitando
+   aninhamento) a partir de 'inicio'. Retorna string alocada ou NULL. */
 static char *extrair_objeto(const char *inicio) {
   const char *p = strchr(inicio, '{');
   if (!p)
@@ -173,6 +181,8 @@ static char *extrair_objeto(const char *inicio) {
   return bloco;
 }
 
+/* Lê o arquivo JSON em 'caminho', localiza "autômato1" e "autômato2" (ou trata
+   o arquivo como autômato único) e preenche 'res'. Retorna 1 se ok, 0 se erro. */
 int lerArquivoJson(const char *caminho, ArquivoJsonAutomatos *res) {
   memset(res, 0, sizeof(*res));
   FILE *f = fopen(caminho, "rb");
@@ -233,7 +243,8 @@ int lerArquivoJson(const char *caminho, ArquivoJsonAutomatos *res) {
   return res->qtd_automatos > 0;
 }
 
-/* Converte validando. Em caso de erro devolve 0 e escreve o motivo em 'msg'. */
+/* Converte AutomatoJson para AFD validando limites, alfabeto, inicial único,
+   finais e determinismo. Em caso de erro devolve 0 e escreve o motivo em 'msg'. */
 static int converterAFD(const AutomatoJson *aj, AFD *afd, char *msg,
                         size_t tam) {
   if (!aj || !afd) {
@@ -319,11 +330,14 @@ static int converterAFD(const AutomatoJson *aj, AFD *afd, char *msg,
   return 1;
 }
 
+/* Converte AutomatoJson para AFD sem expor a mensagem de erro. Retorna 1 se ok. */
 int automatoJsonParaAFD(const AutomatoJson *aj, AFD *afd) {
   char msg[160];
   return converterAFD(aj, afd, msg, sizeof(msg));
 }
 
+/* Converte AutomatoJson para AFN, preenchendo alfabeto, estado inicial,
+   estados finais (vetor e bitmask) e transições por bitmask. */
 int automatoJsonParaAFN(const AutomatoJson *aj, AFN *afn) {
   if (!aj || !afn)
     return 0;
@@ -353,6 +367,8 @@ int automatoJsonParaAFN(const AutomatoJson *aj, AFN *afn) {
   return 1;
 }
 
+/* Converte AutomatoJson para AFNMultiplo, preservando múltiplos estados
+   iniciais, múltiplos finais e transições lambda ('is_lambda'). */
 int automatoJsonParaAFNMultiplo(const AutomatoJson *aj, AFNMultiplo *afnm) {
   if (!aj || !afnm)
     return 0;
@@ -394,6 +410,8 @@ int automatoJsonParaAFNMultiplo(const AutomatoJson *aj, AFNMultiplo *afnm) {
   return 1;
 }
 
+/* Seleciona o autômato 1 ou 2 de 'arq'. Se houver 2 e 'idx' for 0, exibe
+   ambos (com a linguagem, se houver) e pergunta ao usuário qual escolher. */
 static const AutomatoJson *selecionar(const ArquivoJsonAutomatos *arq,
                                       int idx) {
   if (arq->qtd_automatos <= 1 || idx == 1)
@@ -414,6 +432,8 @@ static const AutomatoJson *selecionar(const ArquivoJsonAutomatos *arq,
   return (b[0] == '2') ? &arq->a2 : &arq->a1;
 }
 
+/* Lê um arquivo JSON e converte o autômato escolhido ('idx') para AFD,
+   exibindo a mensagem de erro caso não seja um AFD válido. */
 int lerAFDJson(const char *cam, AFD *a, int idx) {
   ArquivoJsonAutomatos r;
   char msg[160];
@@ -426,18 +446,22 @@ int lerAFDJson(const char *cam, AFD *a, int idx) {
   return 1;
 }
 
+/* Lê um arquivo JSON e converte o autômato escolhido ('idx') para AFN. */
 int lerAFNJson(const char *cam, AFN *a, int idx) {
   ArquivoJsonAutomatos r;
   return lerArquivoJson(cam, &r) &&
          automatoJsonParaAFN(selecionar(&r, idx), a);
 }
 
+/* Lê um arquivo JSON e converte o autômato escolhido ('idx') para AFNMultiplo. */
 int lerAFNMultiploJson(const char *cam, AFNMultiplo *a, int idx) {
   ArquivoJsonAutomatos r;
   return lerArquivoJson(cam, &r) &&
          automatoJsonParaAFNMultiplo(selecionar(&r, idx), a);
 }
 
+/* Lê um arquivo JSON com 2 autômatos (automato1 e automato2) e converte
+   ambos para AFD, validando cada um. */
 int lerDoisAFDsJson(const char *cam, AFD *a1, AFD *a2) {
   ArquivoJsonAutomatos r;
   if (!lerArquivoJson(cam, &r) || r.qtd_automatos < 2) {
@@ -456,6 +480,8 @@ int lerDoisAFDsJson(const char *cam, AFD *a1, AFD *a2) {
   return 1;
 }
 
+/* Lê um arquivo JSON com 2 autômatos (automato1 e automato2) e converte
+   ambos para AFN. */
 int lerDoisAFNsJson(const char *cam, AFN *a1, AFN *a2) {
   ArquivoJsonAutomatos r;
   if (!lerArquivoJson(cam, &r) || r.qtd_automatos < 2) {
