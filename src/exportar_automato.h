@@ -9,23 +9,27 @@
 /* Exporta AFD para arquivo no formato .txt */
 int exportarAFDParaTxt(const char *caminho, const AFD *a);
 
-/* Exporta AFD para arquivo no formato .json */
-int exportarAFDParaJson(const char *caminho, const AFD *a, const char *nome_obj);
+/* Exporta AFD para arquivo no formato .json.
+   linguagem: descrição da linguagem reconhecida (pode ser NULL para omitir o campo). */
+int exportarAFDParaJson(const char *caminho, const AFD *a, const char *nome_obj, const char *linguagem);
 
 /* Exporta AFN para arquivo no formato .txt */
 int exportarAFNParaTxt(const char *caminho, const AFN *a);
 
-/* Exporta AFN para arquivo no formato .json */
-int exportarAFNParaJson(const char *caminho, const AFN *a, const char *nome_obj);
+/* Exporta AFN para arquivo no formato .json.
+   linguagem: descrição da linguagem reconhecida (pode ser NULL para omitir o campo). */
+int exportarAFNParaJson(const char *caminho, const AFN *a, const char *nome_obj, const char *linguagem);
 
 /* Exporta AFNMultiplo para arquivo no formato .txt */
 int exportarAFNMultiploParaTxt(const char *caminho, const AFNMultiplo *a);
 
-/* Exporta AFNMultiplo para arquivo no formato .json */
-int exportarAFNMultiploParaJson(const char *caminho, const AFNMultiplo *a, const char *nome_obj);
+/* Exporta AFNMultiplo para arquivo no formato .json.
+   linguagem: descrição da linguagem reconhecida (pode ser NULL para omitir o campo). */
+int exportarAFNMultiploParaJson(const char *caminho, const AFNMultiplo *a, const char *nome_obj, const char *linguagem);
 
-/* Exporta dois AFDs em um único arquivo .json (autômato1 e autômato2) */
-int exportarDoisAFDsParaJson(const char *caminho, const AFD *a1, const AFD *a2);
+/* Exporta dois AFDs em um único arquivo .json (autômato1 e autômato2).
+   ling1/ling2: descrições das linguagens (podem ser NULL). */
+int exportarDoisAFDsParaJson(const char *caminho, const AFD *a1, const AFD *a2, const char *ling1, const char *ling2);
 
 /* Oferece interativamente ao usuário salvar um AFD nos formatos .txt, .json ou ambos */
 void oferecerExportacaoAFD(const AFD *a, const char *sugestao_nome);

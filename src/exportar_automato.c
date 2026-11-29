@@ -100,7 +100,7 @@ int exportarAFDParaTxt(const char *caminho, const AFD *a) {
 }
 
 int exportarAFDParaJson(const char *caminho, const AFD *a,
-                        const char *nome_obj) {
+                        const char *nome_obj, const char *linguagem) {
   if (!caminho || !a)
     return 0;
   FILE *f = fopen(caminho, "w");
@@ -113,6 +113,10 @@ int exportarAFDParaJson(const char *caminho, const AFD *a,
 
   fprintf(f, "{\n");
   fprintf(f, "  \"%s\": {\n", nome_obj);
+
+  /* linguagem */
+  if (linguagem && *linguagem)
+    fprintf(f, "    \"linguagem\": \"%s\",\n", linguagem);
 
   /* alfabeto */
   fprintf(f, "    \"alfabeto\": [");
@@ -215,7 +219,7 @@ int exportarAFNParaTxt(const char *caminho, const AFN *a) {
 }
 
 int exportarAFNParaJson(const char *caminho, const AFN *a,
-                        const char *nome_obj) {
+                        const char *nome_obj, const char *linguagem) {
   if (!caminho || !a)
     return 0;
   FILE *f = fopen(caminho, "w");
@@ -228,6 +232,10 @@ int exportarAFNParaJson(const char *caminho, const AFN *a,
 
   fprintf(f, "{\n");
   fprintf(f, "  \"%s\": {\n", nome_obj);
+
+  /* linguagem */
+  if (linguagem && *linguagem)
+    fprintf(f, "    \"linguagem\": \"%s\",\n", linguagem);
 
   /* alfabeto */
   fprintf(f, "    \"alfabeto\": [");
@@ -334,7 +342,7 @@ int exportarAFNMultiploParaTxt(const char *caminho, const AFNMultiplo *a) {
 }
 
 int exportarAFNMultiploParaJson(const char *caminho, const AFNMultiplo *a,
-                                const char *nome_obj) {
+                                const char *nome_obj, const char *linguagem) {
   if (!caminho || !a)
     return 0;
   FILE *f = fopen(caminho, "w");
@@ -347,6 +355,10 @@ int exportarAFNMultiploParaJson(const char *caminho, const AFNMultiplo *a,
 
   fprintf(f, "{\n");
   fprintf(f, "  \"%s\": {\n", nome_obj);
+
+  /* linguagem */
+  if (linguagem && *linguagem)
+    fprintf(f, "    \"linguagem\": \"%s\",\n", linguagem);
 
   /* alfabeto */
   fprintf(f, "    \"alfabeto\": [");
@@ -421,7 +433,7 @@ int exportarAFNMultiploParaJson(const char *caminho, const AFNMultiplo *a,
 }
 
 int exportarDoisAFDsParaJson(const char *caminho, const AFD *a1,
-                             const AFD *a2) {
+                             const AFD *a2, const char *ling1, const char *ling2) {
   if (!caminho || !a1 || !a2)
     return 0;
   FILE *f = fopen(caminho, "w");
@@ -433,6 +445,8 @@ int exportarDoisAFDsParaJson(const char *caminho, const AFD *a1,
 
   /* Bloco automato 1 */
   fprintf(f, "  \"autômato1\": {\n");
+  if (ling1 && *ling1)
+    fprintf(f, "    \"linguagem\": \"%s\",\n", ling1);
   fprintf(f, "    \"alfabeto\": [");
   for (int s = 0; s < a1->m; s++) {
     fprintf(f, "\"%c\"%s", a1->alfabeto[s], (s == a1->m - 1) ? "" : ", ");
@@ -472,6 +486,8 @@ int exportarDoisAFDsParaJson(const char *caminho, const AFD *a1,
 
   /* Bloco automato 2 */
   fprintf(f, "  \"autômato2\": {\n");
+  if (ling2 && *ling2)
+    fprintf(f, "    \"linguagem\": \"%s\",\n", ling2);
   fprintf(f, "    \"alfabeto\": [");
   for (int s = 0; s < a2->m; s++) {
     fprintf(f, "\"%c\"%s", a2->alfabeto[s], (s == a2->m - 1) ? "" : ", ");
@@ -514,7 +530,8 @@ int exportarDoisAFDsParaJson(const char *caminho, const AFD *a1,
   return 1;
 }
 
-void oferecerExportacaoAFD(const AFD *a, const char *sugestao_nome) {
+static void oferecerExportacaoAFDImpl(const AFD *a, const char *sugestao_nome,
+                                      const char *linguagem) {
   if (!a)
     return;
   printf("\nDeseja exportar este AFD?\n");
@@ -548,13 +565,18 @@ void oferecerExportacaoAFD(const AFD *a, const char *sugestao_nome) {
   if (op == 2 || op == 3) {
     char caminho_json[300];
     garantirExtensao(caminho_json, sizeof(caminho_json), base, ".json");
-    if (exportarAFDParaJson(caminho_json, a, "autômato1")) {
+    if (exportarAFDParaJson(caminho_json, a, "autômato1", linguagem)) {
       printf("AFD salvo com sucesso em '%s'.\n", caminho_json);
     }
   }
 }
 
-void oferecerExportacaoAFN(const AFN *a, const char *sugestao_nome) {
+void oferecerExportacaoAFD(const AFD *a, const char *sugestao_nome) {
+  oferecerExportacaoAFDImpl(a, sugestao_nome, NULL);
+}
+
+static void oferecerExportacaoAFNImpl(const AFN *a, const char *sugestao_nome,
+                                      const char *linguagem) {
   if (!a)
     return;
   printf("\nDeseja exportar este AFN?\n");
@@ -588,10 +610,14 @@ void oferecerExportacaoAFN(const AFN *a, const char *sugestao_nome) {
   if (op == 2 || op == 3) {
     char caminho_json[300];
     garantirExtensao(caminho_json, sizeof(caminho_json), base, ".json");
-    if (exportarAFNParaJson(caminho_json, a, "autômato1")) {
+    if (exportarAFNParaJson(caminho_json, a, "autômato1", linguagem)) {
       printf("AFN salvo com sucesso em '%s'.\n", caminho_json);
     }
   }
+}
+
+void oferecerExportacaoAFN(const AFN *a, const char *sugestao_nome) {
+  oferecerExportacaoAFNImpl(a, sugestao_nome, NULL);
 }
 
 void menuExportarAutomato(void) {
@@ -616,6 +642,7 @@ void menuExportarAutomato(void) {
   AFN afn;
   int eh_afd = 0, eh_afn = 0;
   char caminho_origem[256];
+  char linguagem_origem[128] = "";
 
   if (opOrigem == 1) {
     printf("Nome do arquivo .txt (ex: ex_leitura.txt): ");
@@ -663,8 +690,14 @@ void menuExportarAutomato(void) {
     int idx = 1;
     if (aj.qtd_automatos > 1) {
       printf("\nO arquivo JSON contem 2 automatos:\n");
-      printf("1 - %s\n", aj.a1.nome[0] ? aj.a1.nome : "automato1");
-      printf("2 - %s\n", aj.a2.nome[0] ? aj.a2.nome : "automato2");
+      printf("1 - %s", aj.a1.nome[0] ? aj.a1.nome : "automato1");
+      if (aj.a1.linguagem[0])
+        printf(" (Linguagem: %s)", aj.a1.linguagem);
+      printf("\n");
+      printf("2 - %s", aj.a2.nome[0] ? aj.a2.nome : "automato2");
+      if (aj.a2.linguagem[0])
+        printf(" (Linguagem: %s)", aj.a2.linguagem);
+      printf("\n");
       printf("3 - Exportar ambos em um novo arquivo .json\n");
       printf("Escolha a opcao (1, 2 ou 3) [1]: ");
       if (scanf("%d", &idx) != 1 || idx < 1 || idx > 3)
@@ -680,7 +713,8 @@ void menuExportarAutomato(void) {
             char caminho_saida[300];
             garantirExtensao(caminho_saida, sizeof(caminho_saida), nome_saida,
                              ".json");
-            if (exportarDoisAFDsParaJson(caminho_saida, &a1, &a2)) {
+            if (exportarDoisAFDsParaJson(caminho_saida, &a1, &a2,
+                                         aj.a1.linguagem, aj.a2.linguagem)) {
               printf("\nAmbos os automatos foram exportados para '%s' com "
                      "sucesso!\n",
                      caminho_saida);
@@ -697,6 +731,9 @@ void menuExportarAutomato(void) {
     }
 
     const AutomatoJson *escolhido = (idx == 2) ? &aj.a2 : &aj.a1;
+    strncpy(linguagem_origem, escolhido->linguagem,
+            sizeof(linguagem_origem) - 1);
+    linguagem_origem[sizeof(linguagem_origem) - 1] = '\0';
 
     /* Verifica se possui transicoes nao-deterministicas ou lambdas */
     int tem_nd = (escolhido->qtd_iniciais > 1);
@@ -720,11 +757,15 @@ void menuExportarAutomato(void) {
       eh_afd = 1;
       printf("\nAutomato '%s' carregado como AFD com sucesso!\n",
              escolhido->nome);
+      if (linguagem_origem[0])
+        printf("Linguagem: %s\n", linguagem_origem);
       imprimirAFD(&afd);
     } else if (automatoJsonParaAFN(escolhido, &afn)) {
       eh_afn = 1;
       printf("\nAutomato '%s' carregado como AFN com sucesso!\n",
              escolhido->nome);
+      if (linguagem_origem[0])
+        printf("Linguagem: %s\n", linguagem_origem);
       imprimirAFN(&afn);
     } else {
       printf("\nNao foi possivel converter o automato do JSON.\n");
@@ -760,9 +801,11 @@ void menuExportarAutomato(void) {
   }
 
   if (eh_afd) {
-    oferecerExportacaoAFD(&afd, "automato_exportado");
+    oferecerExportacaoAFDImpl(&afd, "automato_exportado",
+                              linguagem_origem[0] ? linguagem_origem : NULL);
   } else if (eh_afn) {
-    oferecerExportacaoAFN(&afn, "automato_exportado");
+    oferecerExportacaoAFNImpl(&afn, "automato_exportado",
+                              linguagem_origem[0] ? linguagem_origem : NULL);
   }
 
   limparBufferEntrada();

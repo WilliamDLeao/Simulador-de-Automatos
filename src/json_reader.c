@@ -23,8 +23,16 @@ static int estado_id(const char *s) {
 }
 
 static void parse_secao(const char *txt, AutomatoJson *a) {
-  char s[64];
+  char s[128];
   const char *p;
+
+  p = strstr(txt, "\"linguagem\"");
+  if (p) {
+    if (ler_str(&p, s)) { /* consome a chave "linguagem" */
+      if (ler_str(&p, s)) /* agora le o valor */
+        strncpy(a->linguagem, s, sizeof(a->linguagem) - 1);
+    }
+  }
 
   p = strstr(txt, "\"alfabeto\"");
   if (p) {
@@ -392,7 +400,14 @@ static const AutomatoJson *selecionar(const ArquivoJsonAutomatos *arq,
     return &arq->a1;
   if (idx == 2)
     return &arq->a2;
-  printf("\nArquivo contem 2 automatos. Escolha (1 ou 2) [1]: ");
+  printf("\nArquivo contem 2 automatos:\n");
+  printf("  1 - %s%s%s\n", arq->a1.nome[0] ? arq->a1.nome : "automato1",
+         arq->a1.linguagem[0] ? " | Linguagem: " : "",
+         arq->a1.linguagem[0] ? arq->a1.linguagem : "");
+  printf("  2 - %s%s%s\n", arq->a2.nome[0] ? arq->a2.nome : "automato2",
+         arq->a2.linguagem[0] ? " | Linguagem: " : "",
+         arq->a2.linguagem[0] ? arq->a2.linguagem : "");
+  printf("Escolha (1 ou 2) [1]: ");
   char b[16] = {0};
   if (fgets(b, sizeof(b), stdin) && (b[0] == '\n' || b[0] == '\r'))
     fgets(b, sizeof(b), stdin);

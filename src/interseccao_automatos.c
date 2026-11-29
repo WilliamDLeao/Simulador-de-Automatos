@@ -448,7 +448,7 @@ void menuInterseccaoAutomatos(void) {
         }
         int ok;
         if (tipo == 2)
-          ok = op == 3 ? exportarAFNParaJson(caminho, &equivalente, "automato1") : exportarAFDParaJson(caminho, salvar, "automato1");
+          ok = op == 3 ? exportarAFNParaJson(caminho, &equivalente, "automato1", NULL) : exportarAFDParaJson(caminho, salvar, "automato1", NULL);
         else
           ok = op == 3 ? salvarAFNEmArquivo(caminho, &equivalente) : salvarAFDEmArquivo(caminho, salvar);
         if (ok) printf("Resultado salvo em '%s'.\n", caminho);

@@ -496,14 +496,14 @@ void menuComplementoAFN(void) {
       char arquivo_salvar[256];
       printf("Nome do arquivo para salvar o AFD em JSON (ex: afd_complementar.json): ");
       scanf("%255s", arquivo_salvar);
-      if (exportarAFDParaJson(arquivo_salvar, &dfa_comp, "autômato1")) {
+      if (exportarAFDParaJson(arquivo_salvar, &dfa_comp, "autômato1", NULL)) {
         printf("AFD complementar salvo em '%s' com sucesso!\n", arquivo_salvar);
       }
     } else if (sub_op == 5) {
       char arquivo_salvar[256];
       printf("Nome do arquivo para salvar o AFN em JSON (ex: afn_complementar.json): ");
       scanf("%255s", arquivo_salvar);
-      if (exportarAFNParaJson(arquivo_salvar, &afn_comp, "autômato1")) {
+      if (exportarAFNParaJson(arquivo_salvar, &afn_comp, "autômato1", NULL)) {
         printf("AFN complementar salvo em '%s' com sucesso!\n", arquivo_salvar);
       }
     }

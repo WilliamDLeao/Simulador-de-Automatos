@@ -12,6 +12,7 @@
 /* Estrutura intermediária que armazena um autômato extraído de JSON */
 typedef struct {
   char nome[64];
+  char linguagem[128]; /* campo "linguagem" do JSON — descrição livre da linguagem reconhecida */
   int n;
   int m;
   char nomes_estados[JSON_MAX_ESTADOS][JSON_MAX_NOME_ESTADO];

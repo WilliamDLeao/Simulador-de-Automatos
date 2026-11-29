@@ -218,11 +218,16 @@ void menuSimularAutomato(void) {
   }
 
   printf("\nAutomatos carregados de '%s':\n", caminhoJson);
-  printf("1 - %s (%d estados, %d simbolos)\n", arq.a1.nome, arq.a1.n,
-         arq.a1.m);
-  if (arq.qtd_automatos >= 2)
-    printf("2 - %s (%d estados, %d simbolos)\n", arq.a2.nome, arq.a2.n,
-           arq.a2.m);
+  printf("1 - %s (%d estados, %d simbolos)", arq.a1.nome, arq.a1.n, arq.a1.m);
+  if (arq.a1.linguagem[0])
+    printf(" | Linguagem: %s", arq.a1.linguagem);
+  printf("\n");
+  if (arq.qtd_automatos >= 2) {
+    printf("2 - %s (%d estados, %d simbolos)", arq.a2.nome, arq.a2.n, arq.a2.m);
+    if (arq.a2.linguagem[0])
+      printf(" | Linguagem: %s", arq.a2.linguagem);
+    printf("\n");
+  }
 
   printf("\nFonte das palavras a testar:\n");
   printf("1 - Arquivo %s\n", caminhoTxt);

@@ -1,5 +1,6 @@
 {
   "autômato1": {
+    "linguagem": "palavras sobre {a,b} com numero de a's multiplo de 3",
     "alfabeto": [
       "a",
       "b"
