@@ -165,21 +165,9 @@ Carrega os autômatos de `input_automatos.json` e testa palavras fornecidas pelo
 
 ---
 
-### 7. Opção 10 — Exportar Autômato (`src/exportar_automato.c` / `.h`)
-Permite carregar qualquer autômato (via arquivo `.txt`, `.json` ou entrada manual pelo teclado) e exportá-lo como `.txt`, como `.json` ou em ambos os formatos simultaneamente.
-
-- `exportarAFDParaTxt(const char *caminho, const AFD *a)`: Salva um AFD no formato padrão `.txt`.
-- `exportarAFDParaJson(const char *caminho, const AFD *a, const char *nome_obj)`: Exporta a estrutura formal do AFD no formato padronizado `.json`.
-- `exportarAFNParaTxt(const char *caminho, const AFN *a)`: Salva um AFN no formato `.txt`.
-- `exportarAFNParaJson(const char *caminho, const AFN *a, const char *nome_obj)`: Exporta a estrutura formal do AFN no formato `.json`.
-- `exportarAFNMultiploParaTxt(...)` / `exportarAFNMultiploParaJson(...)`: Exporta autômatos com múltiplos estados iniciais/finais e transições $\lambda$.
-- `exportarDoisAFDsParaJson(const char *caminho, const AFD *a1, const AFD *a2)`: Exporta simultaneamente dois autômatos para um único arquivo `.json` (`autômato1` e `autômato2`).
-- `oferecerExportacaoAFD(...)` / `oferecerExportacaoAFN(...)`: Utilitário para prompt interativo de salvamento em `.txt`, `.json` ou ambos.
-- `menuExportarAutomato(void)`: Submenu interativo completo do menu principal para carregar, inspecionar e exportar autômatos nos formatos `.txt` e `.json`.
-
 ---
 
-### 8. Opção 6 — União de Autômatos (`src/uniao_automatos.c` / `.h`)
+### 7. Opção 6 — União de Autômatos (`src/uniao_automatos.c` / `.h`)
 Calcula a união das linguagens de dois AFDs: $L = L(M_1) \cup L(M_2)$.
 
 - `unirAFDs(const AFD *a1, const AFD *a2, AFD *saida)`: Constrói o AFD produto em paralelo via BFS com o alfabeto unificado ($\Sigma_1 \cup \Sigma_2$). Um par $(p, q)$ é final se $p \in F_1 \lor q \in F_2$.
@@ -187,7 +175,7 @@ Calcula a união das linguagens de dois AFDs: $L = L(M_1) \cup L(M_2)$.
 
 ---
 
-### 9. Opção 7 — Interseção de Autômatos (`src/interseccao_automatos.c` / `.h`)
+### 8. Opção 7 — Interseção de Autômatos (`src/interseccao_automatos.c` / `.h`)
 Calcula a interseção de linguagens: $L = L(M_1) \cap L(M_2)$ para pares de AFDs ou AFNs.
 
 - `intersectarAFDs(const AFD *a1, const AFD *a2, AFD *saida)`: Executa o produto cartesiano entre dois AFDs; um par $(p, q)$ é final se $p \in F_1 \land q \in F_2$.
@@ -196,7 +184,7 @@ Calcula a interseção de linguagens: $L = L(M_1) \cap L(M_2)$ para pares de AFD
 
 ---
 
-### 10. Opção 8 — Subtração de Autômatos (`src/subtracao_automatos.c` / `.h`)
+### 9. Opção 8 — Subtração de Autômatos (`src/subtracao_automatos.c` / `.h`)
 Calcula a diferença entre duas linguagens regulares: $L = L(M_1) \setminus L(M_2)$. Aceita **AFs em geral**: AFD, AFN, vários estados iniciais e transições $\lambda$.
 
 - `subtrairAFDs(const AFD *a1, const AFD *a2, AFD *saida)`: Valida as entradas e gera o produto cartesiano em paralelo (alfabeto unificado, AFDs parciais com poço implícito), onde um par $(p, q)$ é final se $p \in F_1 \land q \notin F_2$. Em erro retorna 0 e deixa `saida` intacta; permite `saida == a1`/`a2`.
@@ -209,7 +197,7 @@ Calcula a diferença entre duas linguagens regulares: $L = L(M_1) \setminus L(M_
 
 ---
 
-### 11. Opção 9 — Complemento de AFN (`src/complemento_afn.c` / `.h`)
+### 10. Opção 9 — Complemento de AFN (`src/complemento_afn.c` / `.h`)
 Calcula o complemento da linguagem de um AFN: $L(\overline{M}) = \Sigma^* \setminus L(M)$.
 
 - `determinizarAFNCompleto(const AFN *afn, AFD *dfa_completo)`: Converte o AFN em AFD e garante que a função de transição seja total, inserindo um estado morto/poço caso haja transições indefinidas.
@@ -222,6 +210,19 @@ Calcula o complemento da linguagem de um AFN: $L(\overline{M}) = \Sigma^* \setmi
 - `menuComplementoAFN(void)`: Submenu para carregar AFN, calcular complemento, testar palavras e salvar saídas.
 
 ---
+
+### 11. Opção 10 — Exportar Autômato (`src/exportar_automato.c` / `.h`)
+Permite carregar qualquer autômato (via arquivo `.txt`, `.json` ou entrada manual pelo teclado) e exportá-lo como `.txt`, como `.json` ou em ambos os formatos simultaneamente.
+
+- `exportarAFDParaTxt(const char *caminho, const AFD *a)`: Salva um AFD no formato padrão `.txt`.
+- `exportarAFDParaJson(const char *caminho, const AFD *a, const char *nome_obj)`: Exporta a estrutura formal do AFD no formato padronizado `.json`.
+- `exportarAFNParaTxt(const char *caminho, const AFN *a)`: Salva um AFN no formato `.txt`.
+- `exportarAFNParaJson(const char *caminho, const AFN *a, const char *nome_obj)`: Exporta a estrutura formal do AFN no formato `.json`.
+- `exportarAFNMultiploParaTxt(...)` / `exportarAFNMultiploParaJson(...)`: Exporta autômatos com múltiplos estados iniciais/finais e transições $\lambda$.
+- `exportarDoisAFDsParaJson(const char *caminho, const AFD *a1, const AFD *a2)`: Exporta simultaneamente dois autômatos para um único arquivo `.json` (`autômato1` e `autômato2`).
+- `oferecerExportacaoAFD(...)` / `oferecerExportacaoAFN(...)`: Utilitário para prompt interativo de salvamento em `.txt`, `.json` ou ambos.
+- `menuExportarAutomato(void)`: Submenu interativo completo do menu principal para carregar, inspecionar e exportar autômatos nos formatos `.txt` e `.json`.
+
 
 ### 12. Módulos Utilitários
 
