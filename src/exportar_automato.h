@@ -6,22 +6,22 @@
 #include "afn_multiplos_estados.h"
 #include "json_reader.h"
 
-/* Exporta AFD para arquivo no formato .txt */
-int exportarAFDParaTxt(const char *caminho, const AFD *a);
+/* Exporta AFD para arquivo no formato .txt (linguagem pode ser NULL) */
+int exportarAFDParaTxt(const char *caminho, const AFD *a, const char *linguagem);
 
 /* Exporta AFD para arquivo no formato .json.
    linguagem: descrição da linguagem reconhecida (pode ser NULL para omitir o campo). */
 int exportarAFDParaJson(const char *caminho, const AFD *a, const char *nome_obj, const char *linguagem);
 
-/* Exporta AFN para arquivo no formato .txt */
-int exportarAFNParaTxt(const char *caminho, const AFN *a);
+/* Exporta AFN para arquivo no formato .txt (linguagem pode ser NULL) */
+int exportarAFNParaTxt(const char *caminho, const AFN *a, const char *linguagem);
 
 /* Exporta AFN para arquivo no formato .json.
    linguagem: descrição da linguagem reconhecida (pode ser NULL para omitir o campo). */
 int exportarAFNParaJson(const char *caminho, const AFN *a, const char *nome_obj, const char *linguagem);
 
-/* Exporta AFNMultiplo para arquivo no formato .txt */
-int exportarAFNMultiploParaTxt(const char *caminho, const AFNMultiplo *a);
+/* Exporta AFNMultiplo para arquivo no formato .txt (linguagem pode ser NULL) */
+int exportarAFNMultiploParaTxt(const char *caminho, const AFNMultiplo *a, const char *linguagem);
 
 /* Exporta AFNMultiplo para arquivo no formato .json.
    linguagem: descrição da linguagem reconhecida (pode ser NULL para omitir o campo). */

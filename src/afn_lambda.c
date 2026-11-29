@@ -189,9 +189,32 @@ static int cadastrar(Automato *a) {
  * Usa um limite de leitura e strtol para rejeitar textos como 2abc ou valores fora da faixa.
  * Retorna 1 e preenche *valor no sucesso, ou 0 para interromper a leitura do arquivo.
  */
+static void pular_comentarios_arquivo(FILE *f) {
+    int ch;
+    for (;;) {
+        while ((ch = fgetc(f)) != EOF && isspace((unsigned char)ch)) { }
+        if (ch == EOF) return;
+        if (ch == '#') {
+            while ((ch = fgetc(f)) != EOF && ch != '\n') { }
+            continue;
+        }
+        if (ch == '/') {
+            int prox = fgetc(f);
+            if (prox == '/') {
+                while ((ch = fgetc(f)) != EOF && ch != '\n') { }
+                continue;
+            }
+            if (prox != EOF) ungetc(prox, f);
+        }
+        ungetc(ch, f);
+        return;
+    }
+}
+
 static int numero_arquivo(FILE *f, int minimo, int maximo, int *valor) {
     char token[128], *fim;
     long x;
+    pular_comentarios_arquivo(f);
     if (fscanf(f, "%127s", token) != 1) return 0;
     errno = 0;
     x = strtol(token, &fim, 10);
@@ -297,9 +320,11 @@ static int ler_arquivo(Automato *a) {
     if (!f) { perror("Nao foi possivel abrir o arquivo"); return 0; }
     if (!numero_arquivo(f, 1, 100, &n) ||
         !numero_arquivo(f, 1, LIMITE_SIMBOLOS, &m) || !criar(a, n, m)) goto fim;
-    for (i = 0; i < m; i++)
+    for (i = 0; i < m; i++) {
+        pular_comentarios_arquivo(f);
         if (fscanf(f, "%127s", simbolo) != 1 || !adicionar_simbolo(a, i, simbolo))
             goto fim;
+    }
     if (!numero_arquivo(f, 0, n-1, &a->inicial) ||
         !numero_arquivo(f, 0, n, &quantidade)) goto fim;
     for (i = 0; i < quantidade; i++) {
@@ -308,8 +333,9 @@ static int ler_arquivo(Automato *a) {
     }
     if (!numero_arquivo(f, 0, INT_MAX, &quantidade)) goto fim;
     for (i = 0; i < quantidade; i++) {
-        if (!numero_arquivo(f, 0, n-1, &origem) ||
-            fscanf(f, "%127s", simbolo) != 1 ||
+        if (!numero_arquivo(f, 0, n-1, &origem)) goto fim;
+        pular_comentarios_arquivo(f);
+        if (fscanf(f, "%127s", simbolo) != 1 ||
             strlen(simbolo) != 1 || indice_simbolo(a, simbolo[0]) < 0 ||
             !numero_arquivo(f, 0, n-1, &destino)) goto fim;
         D(a, indice_simbolo(a, simbolo[0]),

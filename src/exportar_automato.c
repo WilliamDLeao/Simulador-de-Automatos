@@ -53,7 +53,8 @@ static void obterNomeBase(char *destino, size_t tam, const char *origem) {
   }
 }
 
-int exportarAFDParaTxt(const char *caminho, const AFD *a) {
+int exportarAFDParaTxt(const char *caminho, const AFD *a,
+                       const char *linguagem) {
   if (!caminho || !a)
     return 0;
   FILE *f = fopen(caminho, "w");
@@ -61,6 +62,9 @@ int exportarAFDParaTxt(const char *caminho, const AFD *a) {
     printf("Erro ao criar o arquivo '%s'.\n", caminho);
     return 0;
   }
+
+  if (linguagem && *linguagem)
+    fprintf(f, "# Linguagem: %s\n", linguagem);
 
   /* 1) n m */
   fprintf(f, "%d %d\n", a->n, a->m);
@@ -170,7 +174,8 @@ int exportarAFDParaJson(const char *caminho, const AFD *a,
   return 1;
 }
 
-int exportarAFNParaTxt(const char *caminho, const AFN *a) {
+int exportarAFNParaTxt(const char *caminho, const AFN *a,
+                       const char *linguagem) {
   if (!caminho || !a)
     return 0;
   FILE *f = fopen(caminho, "w");
@@ -178,6 +183,9 @@ int exportarAFNParaTxt(const char *caminho, const AFN *a) {
     printf("Erro ao criar o arquivo '%s'.\n", caminho);
     return 0;
   }
+
+  if (linguagem && *linguagem)
+    fprintf(f, "# Linguagem: %s\n", linguagem);
 
   /* 1) n m */
   fprintf(f, "%d %d\n", a->n, a->m);
@@ -291,7 +299,8 @@ int exportarAFNParaJson(const char *caminho, const AFN *a,
   return 1;
 }
 
-int exportarAFNMultiploParaTxt(const char *caminho, const AFNMultiplo *a) {
+int exportarAFNMultiploParaTxt(const char *caminho, const AFNMultiplo *a,
+                               const char *linguagem) {
   if (!caminho || !a)
     return 0;
   FILE *f = fopen(caminho, "w");
@@ -299,6 +308,9 @@ int exportarAFNMultiploParaTxt(const char *caminho, const AFNMultiplo *a) {
     printf("Erro ao criar o arquivo '%s'.\n", caminho);
     return 0;
   }
+
+  if (linguagem && *linguagem)
+    fprintf(f, "# Linguagem: %s\n", linguagem);
 
   fprintf(f, "%d %d\n", a->n, a->m);
 
@@ -558,7 +570,7 @@ static void oferecerExportacaoAFDImpl(const AFD *a, const char *sugestao_nome,
   if (op == 1 || op == 3) {
     char caminho_txt[300];
     garantirExtensao(caminho_txt, sizeof(caminho_txt), base, ".txt");
-    if (exportarAFDParaTxt(caminho_txt, a)) {
+    if (exportarAFDParaTxt(caminho_txt, a, linguagem)) {
       printf("AFD salvo com sucesso em '%s'.\n", caminho_txt);
     }
   }
@@ -603,7 +615,7 @@ static void oferecerExportacaoAFNImpl(const AFN *a, const char *sugestao_nome,
   if (op == 1 || op == 3) {
     char caminho_txt[300];
     garantirExtensao(caminho_txt, sizeof(caminho_txt), base, ".txt");
-    if (exportarAFNParaTxt(caminho_txt, a)) {
+    if (exportarAFNParaTxt(caminho_txt, a, linguagem)) {
       printf("AFN salvo com sucesso em '%s'.\n", caminho_txt);
     }
   }
@@ -618,6 +630,48 @@ static void oferecerExportacaoAFNImpl(const AFN *a, const char *sugestao_nome,
 
 void oferecerExportacaoAFN(const AFN *a, const char *sugestao_nome) {
   oferecerExportacaoAFNImpl(a, sugestao_nome, NULL);
+}
+
+static void extrairLinguagemTxt(const char *caminho, char *out, size_t tam) {
+  out[0] = '\0';
+  FILE *f = fopen(caminho, "r");
+  if (!f)
+    return;
+  char linha[256];
+  while (fgets(linha, sizeof(linha), f)) {
+    char *p = linha;
+    while (*p && isspace((unsigned char)*p))
+      p++;
+    if (*p != '#')
+      break; /* apenas cabecalho de comentarios no topo */
+    p++;
+    while (*p && isspace((unsigned char)*p))
+      p++;
+    const char *chave = "linguagem:";
+    size_t klen = strlen(chave);
+    int match = 1;
+    for (size_t i = 0; i < klen; i++) {
+      if (tolower((unsigned char)p[i]) != chave[i]) {
+        match = 0;
+        break;
+      }
+    }
+    if (match) {
+      p += klen;
+      while (*p && isspace((unsigned char)*p))
+        p++;
+      size_t len = strlen(p);
+      while (len > 0 && (p[len - 1] == '\n' || p[len - 1] == '\r' ||
+                         isspace((unsigned char)p[len - 1])))
+        len--;
+      if (len >= tam)
+        len = tam - 1;
+      memcpy(out, p, len);
+      out[len] = '\0';
+      break;
+    }
+  }
+  fclose(f);
 }
 
 void menuExportarAutomato(void) {
@@ -657,15 +711,21 @@ void menuExportarAutomato(void) {
       return;
     }
     fclose(teste);
+    extrairLinguagemTxt(caminho_origem, linguagem_origem,
+                        sizeof(linguagem_origem));
 
     /* Tenta ler como AFD primeiro */
     if (lerAFDArquivo(caminho_origem, &afd)) {
       eh_afd = 1;
       printf("\nAutômato carregado como AFD com sucesso!\n");
+      if (linguagem_origem[0])
+        printf("Linguagem: %s\n", linguagem_origem);
       imprimirAFD(&afd);
     } else if (lerAFNArquivo(caminho_origem, &afn)) {
       eh_afn = 1;
       printf("\nAutômato carregado como AFN com sucesso!\n");
+      if (linguagem_origem[0])
+        printf("Linguagem: %s\n", linguagem_origem);
       imprimirAFN(&afn);
     } else {
       printf("\nErro ao ler o arquivo '%s' como AFD ou AFN.\n",

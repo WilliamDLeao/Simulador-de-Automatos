@@ -1,7 +1,36 @@
 #include "afd.h"
 #include "json_reader.h"
+#include <ctype.h>
 #include <stdio.h>
 #include <string.h>
+
+/* Avanca espacos e linhas de comentario (# ou //) no arquivo */
+static void pularComentarios(FILE *f) {
+  int ch;
+  for (;;) {
+    while ((ch = fgetc(f)) != EOF && isspace((unsigned char)ch))
+      ;
+    if (ch == EOF)
+      return;
+    if (ch == '#') {
+      while ((ch = fgetc(f)) != EOF && ch != '\n')
+        ;
+      continue;
+    }
+    if (ch == '/') {
+      int prox = fgetc(f);
+      if (prox == '/') {
+        while ((ch = fgetc(f)) != EOF && ch != '\n')
+          ;
+        continue;
+      }
+      if (prox != EOF)
+        ungetc(prox, f);
+    }
+    ungetc(ch, f);
+    return;
+  }
+}
 
 
 /* guarda a transicao origem --sim--> destino. Retorna 0 se invalida. */
@@ -35,6 +64,8 @@ static int lerAFDde(FILE *f, AFD *a, int msg) {
 
   if (msg)
     printf("Quantidade de estados (estados serao 0..n-1): ");
+  else
+    pularComentarios(f);
   if (fscanf(f, "%d", &a->n) != 1 || a->n < 1 || a->n >= MAX_ESTADOS) {
     printf("Quantidade de estados invalida (1 a %d).\n", MAX_ESTADOS - 1);
     return 0;
@@ -114,7 +145,11 @@ static int lerAFDde(FILE *f, AFD *a, int msg) {
     /* arquivo: le transicoes ate o fim */
     int o, d, r;
     char sim;
-    while ((r = fscanf(f, " %d %c %d", &o, &sim, &d)) != EOF) {
+    for (;;) {
+      pularComentarios(f);
+      r = fscanf(f, " %d %c %d", &o, &sim, &d);
+      if (r == EOF)
+        break;
       if (r != 3) {
         printf("Transicao mal formatada no arquivo (use: origem simbolo "
                "destino).\n");
