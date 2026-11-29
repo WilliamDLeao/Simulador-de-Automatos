@@ -54,6 +54,11 @@ static int lerAFDde(FILE *f, AFD *a, int msg) {
       printf("Erro ao ler o alfabeto.\n");
       return 0;
     }
+    for (int k = 0; k < s; k++)
+      if (a->alfabeto[k] == a->alfabeto[s]) {
+        printf("Simbolo '%c' repetido no alfabeto.\n", a->alfabeto[s]);
+        return 0;
+      }
   }
 
   if (msg)
@@ -120,6 +125,29 @@ static int lerAFDde(FILE *f, AFD *a, int msg) {
     }
   }
   return 1;
+}
+
+const char *validarAFD(const AFD *a) {
+  if (!a)
+    return "AFD nulo.";
+  if (a->n < 1 || a->n > MAX_ESTADOS)
+    return "Quantidade de estados invalida (1 a 100).";
+  if (a->m < 1 || a->m > MAX_SIMBOLOS)
+    return "Tamanho de alfabeto invalido (1 a 26).";
+  for (int i = 0; i < a->m; i++)
+    for (int j = 0; j < i; j++)
+      if (a->alfabeto[i] == a->alfabeto[j])
+        return "Alfabeto com simbolo repetido.";
+  if (a->inicial < 0 || a->inicial >= a->n)
+    return "Estado inicial fora do intervalo.";
+  for (int i = 0; i < a->n; i++) {
+    if (a->final[i] != 0 && a->final[i] != 1)
+      return "Marcacao de estado final invalida.";
+    for (int c = 0; c < a->m; c++)
+      if (a->delta[i][c] < -1 || a->delta[i][c] >= a->n)
+        return "Transicao para estado fora do intervalo.";
+  }
+  return NULL;
 }
 
 int lerAFD(AFD *a) { return lerAFDde(stdin, a, 1); }

@@ -20,4 +20,8 @@ int lerAFDArquivo(const char *nome,
                   AFD *a); /* le de um .txt, retorna 1 se ok */
 void imprimirAFD(const AFD *a);
 
+/* Valida a estrutura de um AFD (tamanhos, alfabeto sem repeticao, estados e
+   transicoes dentro do intervalo). Retorna NULL se ok, ou a mensagem do erro. */
+const char *validarAFD(const AFD *a);
+
 #endif

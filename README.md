@@ -197,10 +197,15 @@ Calcula a interseção de linguagens: $L = L(M_1) \cap L(M_2)$ para pares de AFD
 ---
 
 ### 10. Opção 8 — Subtração de Autômatos (`src/subtracao_automatos.c` / `.h`)
-Calcula a diferença entre duas linguagens regulares: $L = L(M_1) \setminus L(M_2)$.
+Calcula a diferença entre duas linguagens regulares: $L = L(M_1) \setminus L(M_2)$. Aceita **AFs em geral**: AFD, AFN, vários estados iniciais e transições $\lambda$.
 
-- `subtrairAFDs(const AFD *a1, const AFD *a2, AFD *saida)`: Gera o produto cartesiano em paralelo onde um par $(p, q)$ é final se $p \in F_1 \land q \notin F_2$.
-- `menuSubtracaoAutomatos(void)`: Submenu que gerencia a leitura dos autômatos, calcula a subtração e exibe o AFD resultante minimizado.
+- `subtrairAFDs(const AFD *a1, const AFD *a2, AFD *saida)`: Valida as entradas e gera o produto cartesiano em paralelo (alfabeto unificado, AFDs parciais com poço implícito), onde um par $(p, q)$ é final se $p \in F_1 \land q \notin F_2$. Em erro retorna 0 e deixa `saida` intacta; permite `saida == a1`/`a2`.
+- `validarAFNMultiplo(const AFNMultiplo *a)`: Valida um AF genérico (estados, alfabeto, pelo menos 1 inicial, máscaras coerentes). Retorna `NULL` se ok ou a mensagem do erro.
+- `determinizarAFNMultiplo(const AFNMultiplo *a, AFD *saida)`: Construção de subconjuntos. O inicial do AFD é o fecho-$\lambda$ do **conjunto de todos os iniciais**; o subconjunto vazio vira poço implícito.
+- `subtrairAFNs(const AFNMultiplo *a1, const AFNMultiplo *a2, AFD *saida)`: Determiniza os dois AFs e chama `subtrairAFDs`.
+- `menuSubtracaoAutomatos(void)`: Lê os dois AFs (um `.json` com os dois, ou cada um por teclado / `.txt` / `.json`), mostra os AFDs equivalentes, o AFD da subtração e o minimizado, e oferece exportação. Indica quando a linguagem resultante é vazia.
+
+**Leitura:** `.txt` e `.json` são validados de forma estrita (estado/símbolo fora do intervalo, alfabeto repetido, falta de estado inicial etc. rejeitam o arquivo com a mensagem do motivo). No `.txt`, o estado inicial pode ser `<inicial>` ou `<qtd> <i1> <i2> ...`, e `l` é lambda (a menos que `l` esteja no alfabeto). **Limites:** AFs de até 64 estados, subconjuntos e produto de até 100 estados, alfabeto unificado de até 26 símbolos; se algum for excedido, a mensagem informa qual.
 
 ---
 
@@ -229,4 +234,4 @@ Calcula o complemento da linguagem de um AFN: $L(\overline{M}) = \Sigma^* \setmi
 - `lerArquivoJson(const char *caminho, ArquivoJsonAutomatos *res)`: Faz o parse de arquivos `.json` estruturados contendo 1 ou 2 autômatos.
 - `automatoJsonParaAFD(...)` / `automatoJsonParaAFN(...)` / `automatoJsonParaAFNMultiplo(...)`: Converte os dados intermediários do JSON para os tipos de dados nativos do projeto.
 - `lerAFDJson(...)` / `lerAFNJson(...)` / `lerAFNMultiploJson(...)`: Permite carregar um autômato específico de um arquivo `.json`.
-- `lerDoisAFDsJson(...)` / `lerDoisAFNsJson(...)`: Lê simultaneamente dois autômatos de um mesmo arquivo `.json` (usado em união, interseção e subtração).
+- `lerDoisAFDsJson(...)` / `lerDoisAFNsJson(...)`: Lê simultaneamente dois autômatos de um mesmo arquivo `.json` (usado em união e interseção).

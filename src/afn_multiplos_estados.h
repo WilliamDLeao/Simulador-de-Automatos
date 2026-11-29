@@ -1,6 +1,20 @@
 #ifndef AFN_MULTIPLOS_ESTADOS_H
 #define AFN_MULTIPLOS_ESTADOS_H
 
+/* ==========================================================================
+   afn_multiplos_estados.h - Conversao de AFN com multiplos estados iniciais
+   (e opcionalmente multiplos finais) para AFN-lambda com inicial unico.
+
+   Ideia formal:
+   - Um AFN generalizado com conjunto de estados iniciais I = {q_i1, q_i2, ...}
+     e convertido para um AFN-lambda equivalente criando um novo estado inicial
+     unico q_ini e adicionando transicoes lambda: q_ini --lambda--> q para todo
+     q em I.
+   - Opcionalmente, caso o usuario queira tambem um unico estado final, cria-se
+     um novo estado q_fim e adicionam-se transicoes lambda q --lambda--> q_fim
+     a partir de cada antigo estado final, que deixa de ser final.
+   ========================================================================== */
+
 #include "afd.h"
 #include <stdint.h>
 
@@ -35,23 +49,46 @@ typedef struct {
   uint64_t trans_lambda[MAX_ESTADOS];          /* trans_lambda[origem] = destinos via lambda */
 } AFNLambda;
 
-/* Funcoes de leitura */
+/* Le um AFN com multiplos estados interativamente via teclado.
+   Solicita quantidade de estados, alfabeto (sem 'l'/'L'), conjunto de estados
+   iniciais, conjunto de estados finais e transicoes, preenchendo vetores e
+   mascaras de bits. Retorna 1 em sucesso ou 0 se algum dado for invalido. */
 int lerAFNMultiplo(AFNMultiplo *a);
+
+/* Carrega um AFN com multiplos estados de um arquivo '.txt' (ou '.json',
+   delegando para lerAFNMultiploJson). Ignora comentarios (# ou //) e linhas
+   vazias; aceita 1 ou multiplos iniciais e lista de transicoes ate EOF.
+   Retorna 1 em sucesso ou 0 em caso de erro de abertura/formato. */
 int lerAFNMultiploArquivo(const char *nome, AFNMultiplo *a);
 
-/* Funcoes de exibicao */
+/* Exibe no terminal a definicao do AFNMultiplo: estados, alfabeto, conjunto
+   de estados iniciais, finais e todas as transicoes por simbolo e lambda. */
 void imprimirAFNMultiplo(const AFNMultiplo *a);
+
+/* Exibe no terminal a definicao do AFNLambda convertido: estados, alfabeto,
+   estado inicial unico, estados finais e transicoes por simbolo e lambda. */
 void imprimirAFNLambda(const AFNLambda *a);
 
-/* Salva o AFN-lambda no formato compativel com o leitor de afn_lambda */
+/* Salva o AFNLambda convertido em arquivo '.txt' no formato compativel com
+   o leitor do modulo afn_lambda (Opcao 2). Grava dimensoes, alfabeto, inicial
+   unico, finais, total de transicoes e cada tripla origem-simbolo-destino.
+   Retorna 1 em sucesso ou 0 se nao conseguir criar o arquivo. */
 int salvarAFNLambdaArquivo(const char *nome, const AFNLambda *a);
 
-/* Converte o AFN com multiplos estados iniciais para AFN-lambda com estado inicial unico.
-   Se unificar_finais != 0, tambem unifica os multiplos estados finais em um unico estado final via lambda.
-   Retorna 1 em caso de sucesso, 0 se exceder o limite de estados. */
+/* Converte um AFN com multiplos estados iniciais para um AFN-lambda com
+   estado inicial unico:
+   1. Copia estados, alfabeto, finais e todas as transicoes originais;
+   2. Cria um novo estado inicial unico (novo_ini) e liga-o via transicao
+      lambda a cada estado inicial original;
+   3. Se unificar_finais != 0 e houver finais, cria um novo estado final unico
+      (novo_fim), adiciona transicoes lambda dos antigos finais para ele e
+      transfere a marcacao de aceitacao exclusivamente para novo_fim.
+   Retorna 1 em caso de sucesso, 0 se exceder o limite de MAX_ESTADOS. */
 int converterMultiplosParaLambda(const AFNMultiplo *entrada, AFNLambda *saida, int unificar_finais);
 
-/* Menu interativo do modulo (para ser chamado pelo main) */
+/* Menu interativo do modulo (Opcao 1 do menu principal): permite ler o AFN
+   (teclado, .txt ou .json), escolher o modo de unificacao, executar a
+   conversao, exibir antes/depois e salvar o AFN-lambda em arquivo .txt. */
 void menuAFNMultiplosParaLambda(void);
 
 #endif
