@@ -298,7 +298,24 @@ void menuMinimizarAFD(void) {
   printf("\n--- AFD minimizado ---\n");
   imprimirAFD(&minimo);
 
-  oferecerExportacaoAFD(&minimo, "afd_minimizado");
+  int op_exp = 0;
+  do {
+    printf("\nDeseja exportar algum automato desta operacao?\n");
+    printf("1 - Exportar AFD original (.txt / .json)\n");
+    printf("2 - Exportar AFD minimizado (resultado) (.txt / .json)\n");
+    printf("0 - Nao exportar / Voltar\n");
+    printf("Opcao: ");
+    if (scanf("%d", &op_exp) != 1) {
+      int ch;
+      while ((ch = getchar()) != '\n' && ch != EOF)
+        ;
+      break;
+    }
+    if (op_exp == 1)
+      oferecerExportacaoAFD(&original, "afd_original");
+    else if (op_exp == 2)
+      oferecerExportacaoAFD(&minimo, "afd_minimizado");
+  } while (op_exp != 0);
 
   /* limpa o ENTER que sobrou do scanf para o pausarTela funcionar */
   int ch;

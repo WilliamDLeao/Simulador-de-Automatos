@@ -372,11 +372,13 @@ void menuInterseccaoAutomatos(void) {
     puts("3 - Salvar AFN Interseccao equivalente (.txt / .json)");
     puts("4 - Salvar AFD Interseccao minimizado (.txt / .json)");
     puts("5 - Ver etapas da construcao");
+    puts("6 - Salvar M1 (AFN original) (.txt / .json)");
+    puts("7 - Salvar M2 (AFN original) (.txt / .json)");
     puts("0 - Voltar ao menu principal");
     printf("Escolha: ");
     int leitura = lerLinha(stdin, linha, sizeof linha);
     if (!leitura) return;
-    if (leitura < 0 || !inteiro(linha, 5, &op)) { puts("Opcao invalida."); continue; }
+    if (leitura < 0 || !inteiro(linha, 7, &op)) { puts("Opcao invalida."); continue; }
     if (!op) return;
     if (op == 5) {
       puts("\n--- 1) AF ORIGINAL M1 ---"); imprimirAFN(&a1);
@@ -416,13 +418,15 @@ void menuInterseccaoAutomatos(void) {
     } else {
       if (op == 3 && !tem_afn) { puts("AFN indisponivel: limite de 64 estados."); continue; }
       if (op == 4 && !tem_minimo) { puts("AFD minimizado indisponivel."); continue; }
+      int eh_afn = (op == 3 || op == 6 || op == 7);
+      const AFN *salvar_afn = (op == 6) ? &a1 : (op == 7) ? &a2 : &equivalente;
       /* A escolha 4 aponta para a versao minimizada; as demais usam o produto. */
       const AFD *salvar = op == 4 ? &minimo : &resultado;
-      if (op != 3 && salvar->n >= MAX_ESTADOS) {
+      if (!eh_afn && salvar->n >= MAX_ESTADOS) {
         puts("Leitor AFD do projeto aceita ate 99 estados. Tente salvar o minimizado (4).");
         continue;
       }
-      puts(op == 3 ? "\nDeseja exportar este AFN?" : "\nDeseja exportar este AFD?");
+      puts(eh_afn ? "\nDeseja exportar este AFN?" : "\nDeseja exportar este AFD?");
       puts("1 - Exportar como .txt\n2 - Exportar como .json\n3 - Exportar como .txt e .json\n0 - Nao exportar");
       printf("Opcao: ");
       int formato;
@@ -448,9 +452,9 @@ void menuInterseccaoAutomatos(void) {
         }
         int ok;
         if (tipo == 2)
-          ok = op == 3 ? exportarAFNParaJson(caminho, &equivalente, "automato1", NULL) : exportarAFDParaJson(caminho, salvar, "automato1", NULL);
+          ok = eh_afn ? exportarAFNParaJson(caminho, salvar_afn, "automato1", NULL) : exportarAFDParaJson(caminho, salvar, "automato1", NULL);
         else
-          ok = op == 3 ? salvarAFNEmArquivo(caminho, &equivalente) : salvarAFDEmArquivo(caminho, salvar);
+          ok = eh_afn ? salvarAFNEmArquivo(caminho, salvar_afn) : salvarAFDEmArquivo(caminho, salvar);
         if (ok) printf("Resultado salvo em '%s'.\n", caminho);
       }
 

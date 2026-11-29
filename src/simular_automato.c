@@ -1,5 +1,6 @@
 #include "simular_automato.h"
 #include "commons.h"
+#include "exportar_automato.h"
 #include "json_reader.h"
 #include <ctype.h>
 #include <stdio.h>
@@ -203,12 +204,56 @@ static void testarPalavras(const ArquivoJsonAutomatos *arq,
   pausarTela();
 }
 
+static void exportarAutomatoJsonSimulador(const AutomatoJson *aj) {
+  if (!aj)
+    return;
+  const char *ling = aj->linguagem[0] ? aj->linguagem : NULL;
+  AFD afd;
+  AFN afn;
+  AFNMultiplo afnm;
+
+  int tem_lambda = 0;
+  int tem_nd = (aj->qtd_iniciais > 1);
+  for (int t1 = 0; t1 < aj->qtd_transicoes; t1++) {
+    if (aj->transicoes[t1].is_lambda) {
+      tem_lambda = 1;
+      tem_nd = 1;
+      break;
+    }
+    for (int t2 = t1 + 1; t2 < aj->qtd_transicoes && !tem_nd; t2++) {
+      if (aj->transicoes[t1].origem == aj->transicoes[t2].origem &&
+          aj->transicoes[t1].simbolo == aj->transicoes[t2].simbolo) {
+        tem_nd = 1;
+      }
+    }
+  }
+
+  if (!tem_nd && automatoJsonParaAFD(aj, &afd)) {
+    oferecerExportacaoAFDComLinguagem(&afd, "automato_simulado", ling);
+  } else if (!tem_lambda && aj->qtd_iniciais <= 1 &&
+             automatoJsonParaAFN(aj, &afn)) {
+    oferecerExportacaoAFNComLinguagem(&afn, "automato_simulado", ling);
+  } else if (automatoJsonParaAFNMultiplo(aj, &afnm)) {
+    oferecerExportacaoAFNMultiploComLinguagem(&afnm, "automato_simulado", ling);
+  } else {
+    printf("Nao foi possivel preparar o automato para exportacao.\n");
+  }
+}
+
 void menuSimularAutomato(void) {
-  const char *caminhoJson = "input_automatos.json";
-  const char *caminhoTxt = "input_palavras.txt";
+  char caminhoJson[256] = "input_automatos.json";
+  char caminhoTxt[256] = "input_palavras.txt";
+  char buf[256];
 
   limparTela();
   imprimirCabecalho("Simulador de Palavras");
+
+  printf("Arquivo JSON dos automatos [ENTER = %s]: ", caminhoJson);
+  if (fgets(buf, sizeof(buf), stdin)) {
+    trim(buf);
+    if (buf[0])
+      snprintf(caminhoJson, sizeof(caminhoJson), "%s", buf);
+  }
 
   ArquivoJsonAutomatos arq;
   if (!lerArquivoJson(caminhoJson, &arq)) {
@@ -230,9 +275,9 @@ void menuSimularAutomato(void) {
   }
 
   printf("\nFonte das palavras a testar:\n");
-  printf("1 - Arquivo %s\n", caminhoTxt);
+  printf("1 - Ler de arquivo .txt\n");
   printf("2 - Digitar no terminal\n");
-  printf("3 - Arquivo + terminal\n");
+  printf("3 - Arquivo .txt + terminal\n");
   printf("0 - Voltar\n");
   printf("Opcao: ");
 
@@ -257,6 +302,12 @@ void menuSimularAutomato(void) {
   memset(&lista, 0, sizeof(lista));
 
   if (modo == 1 || modo == 3) {
+    printf("Arquivo .txt das palavras [ENTER = %s]: ", caminhoTxt);
+    if (fgets(buf, sizeof(buf), stdin)) {
+      trim(buf);
+      if (buf[0])
+        snprintf(caminhoTxt, sizeof(caminhoTxt), "%s", buf);
+    }
     if (ler_palavras_arquivo(caminhoTxt, &lista))
       printf("\n%d palavra(s) carregada(s) de '%s'.\n", lista.qtd, caminhoTxt);
     else
@@ -267,4 +318,31 @@ void menuSimularAutomato(void) {
     ler_palavras_terminal(&lista);
 
   testarPalavras(&arq, &lista);
+
+  for (;;) {
+    printf("\nDeseja exportar algum automato carregado?\n");
+    printf("1 - Exportar %s (.txt / .json)\n",
+           arq.a1.nome[0] ? arq.a1.nome : "automato1");
+    if (arq.qtd_automatos >= 2)
+      printf("2 - Exportar %s (.txt / .json)\n",
+             arq.a2.nome[0] ? arq.a2.nome : "automato2");
+    printf("0 - Voltar ao menu principal\n");
+    printf("Opcao: ");
+    int op_exp = 0;
+    if (scanf("%d", &op_exp) != 1 || op_exp == 0) {
+      int ch;
+      while ((ch = getchar()) != '\n' && ch != EOF)
+        ;
+      break;
+    }
+    if (op_exp == 1)
+      exportarAutomatoJsonSimulador(&arq.a1);
+    else if (op_exp == 2 && arq.qtd_automatos >= 2)
+      exportarAutomatoJsonSimulador(&arq.a2);
+    {
+      int ch;
+      while ((ch = getchar()) != '\n' && ch != EOF)
+        ;
+    }
+  }
 }

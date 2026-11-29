@@ -17,6 +17,7 @@
 
 #include "afn_multiplos_estados.h"
 #include "commons.h"
+#include "exportar_automato.h"
 #include "json_reader.h"
 #include <ctype.h>
 #include <stdio.h>
@@ -709,22 +710,32 @@ void menuAFNMultiplosParaLambda(void) {
   printf("\n--- AFN-LAMBDA RESULTANTE (UNIFICADO) ---\n");
   imprimirAFNLambda(&convertida);
 
-  printf("\nDeseja salvar o AFN-lambda resultante em um arquivo .txt?\n");
-  printf("1 - Sim\n");
-  printf("2 - Nao\n");
-  printf("Opcao: ");
-  int op_salvar = 2;
-  if (scanf("%d", &op_salvar) != 1)
-    op_salvar = 2;
-
-  if (op_salvar == 1) {
-    char nome_salvar[256];
-    printf("Nome do arquivo para salvar (ex: afn_lambda_gerado.txt): ");
-    scanf("%255s", nome_salvar);
-    if (salvarAFNLambdaArquivo(nome_salvar, &convertida)) {
-      printf("Arquivo '%s' salvo com sucesso! Compativel com a opcao de conversao AFN-lambda.\n", nome_salvar);
+  int op_exp = 0;
+  do {
+    printf("\nDeseja exportar algum automato desta operacao?\n");
+    printf("1 - Exportar AFN original (multiplos estados) (.txt / .json)\n");
+    printf("2 - Exportar AFN-lambda resultante (.txt)\n");
+    printf("0 - Nao exportar / Voltar\n");
+    printf("Opcao: ");
+    if (scanf("%d", &op_exp) != 1) {
+      int ch;
+      while ((ch = getchar()) != '\n' && ch != EOF)
+        ;
+      break;
     }
-  }
+
+    if (op_exp == 1) {
+      oferecerExportacaoAFNMultiplo(&entrada, "afn_multiplos_original");
+    } else if (op_exp == 2) {
+      char nome_salvar[256];
+      printf("Nome do arquivo para salvar (ex: afn_lambda_gerado.txt): ");
+      if (scanf("%255s", nome_salvar) == 1 &&
+          salvarAFNLambdaArquivo(nome_salvar, &convertida)) {
+        printf("Arquivo '%s' salvo com sucesso! Compativel com a opcao de conversao AFN-lambda.\n",
+               nome_salvar);
+      }
+    }
+  } while (op_exp != 0);
 
   int ch;
   while ((ch = getchar()) != '\n' && ch != EOF)

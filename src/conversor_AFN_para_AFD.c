@@ -428,7 +428,24 @@ void menuConversorAFNparaAFD(void) {
   printf("\n--- AFD convertido ---\n");
   imprimirAFD(&dfa);
 
-  oferecerExportacaoAFD(&dfa, "afd_convertido");
+  int op_exp = 0;
+  do {
+    printf("\nDeseja exportar algum automato desta operacao?\n");
+    printf("1 - Exportar AFN original (.txt / .json)\n");
+    printf("2 - Exportar AFD convertido (resultado) (.txt / .json)\n");
+    printf("0 - Nao exportar / Voltar\n");
+    printf("Opcao: ");
+    if (scanf("%d", &op_exp) != 1) {
+      int ch;
+      while ((ch = getchar()) != '\n' && ch != EOF)
+        ;
+      break;
+    }
+    if (op_exp == 1)
+      oferecerExportacaoAFN(&afn, "afn_original");
+    else if (op_exp == 2)
+      oferecerExportacaoAFD(&dfa, "afd_convertido");
+  } while (op_exp != 0);
 
   int ch;
   while ((ch = getchar()) != '\n' && ch != EOF)

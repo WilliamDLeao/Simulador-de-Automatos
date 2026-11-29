@@ -587,6 +587,11 @@ void oferecerExportacaoAFD(const AFD *a, const char *sugestao_nome) {
   oferecerExportacaoAFDImpl(a, sugestao_nome, NULL);
 }
 
+void oferecerExportacaoAFDComLinguagem(const AFD *a, const char *sugestao_nome,
+                                       const char *linguagem) {
+  oferecerExportacaoAFDImpl(a, sugestao_nome, linguagem);
+}
+
 static void oferecerExportacaoAFNImpl(const AFN *a, const char *sugestao_nome,
                                       const char *linguagem) {
   if (!a)
@@ -630,6 +635,58 @@ static void oferecerExportacaoAFNImpl(const AFN *a, const char *sugestao_nome,
 
 void oferecerExportacaoAFN(const AFN *a, const char *sugestao_nome) {
   oferecerExportacaoAFNImpl(a, sugestao_nome, NULL);
+}
+
+void oferecerExportacaoAFNComLinguagem(const AFN *a, const char *sugestao_nome,
+                                       const char *linguagem) {
+  oferecerExportacaoAFNImpl(a, sugestao_nome, linguagem);
+}
+
+void oferecerExportacaoAFNMultiploComLinguagem(const AFNMultiplo *a,
+                                               const char *sugestao_nome,
+                                               const char *linguagem) {
+  if (!a)
+    return;
+  printf("\nDeseja exportar este AFN (multiplos estados / lambda)?\n");
+  printf("1 - Exportar como .txt\n");
+  printf("2 - Exportar como .json\n");
+  printf("3 - Exportar como .txt e .json\n");
+  printf("0 - Nao exportar\n");
+  printf("Opcao: ");
+  int op = 0;
+  if (scanf("%d", &op) != 1 || op <= 0 || op > 3) {
+    limparBufferEntrada();
+    return;
+  }
+
+  char nome[256];
+  printf("Nome base do arquivo (ex: %s): ",
+         sugestao_nome ? sugestao_nome : "resultado");
+  if (scanf("%255s", nome) != 1)
+    return;
+
+  char base[256];
+  obterNomeBase(base, sizeof(base), nome);
+
+  if (op == 1 || op == 3) {
+    char caminho_txt[300];
+    garantirExtensao(caminho_txt, sizeof(caminho_txt), base, ".txt");
+    if (exportarAFNMultiploParaTxt(caminho_txt, a, linguagem)) {
+      printf("AFN salvo com sucesso em '%s'.\n", caminho_txt);
+    }
+  }
+  if (op == 2 || op == 3) {
+    char caminho_json[300];
+    garantirExtensao(caminho_json, sizeof(caminho_json), base, ".json");
+    if (exportarAFNMultiploParaJson(caminho_json, a, "autômato1", linguagem)) {
+      printf("AFN salvo com sucesso em '%s'.\n", caminho_json);
+    }
+  }
+}
+
+void oferecerExportacaoAFNMultiplo(const AFNMultiplo *a,
+                                   const char *sugestao_nome) {
+  oferecerExportacaoAFNMultiploComLinguagem(a, sugestao_nome, NULL);
 }
 
 static void extrairLinguagemTxt(const char *caminho, char *out, size_t tam) {

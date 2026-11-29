@@ -437,6 +437,10 @@ void menuComplementoAFN(void) {
     printf("3 - Salvar AFN Complementar em arquivo .txt\n");
     printf("4 - Salvar AFD Complementar em arquivo .json\n");
     printf("5 - Salvar AFN Complementar em arquivo .json\n");
+    printf("6 - Exportar AFN Original (.txt / .json)\n");
+    printf("7 - Exportar AFD Determinizado Completo (.txt / .json)\n");
+    if (tem_minimo)
+      printf("8 - Exportar AFD Complementar Minimizado (.txt / .json)\n");
     printf("0 - Voltar ao menu principal\n");
     printf("Escolha: ");
     if (scanf("%d", &sub_op) != 1) {
@@ -506,6 +510,12 @@ void menuComplementoAFN(void) {
       if (exportarAFNParaJson(arquivo_salvar, &afn_comp, "autômato1", NULL)) {
         printf("AFN complementar salvo em '%s' com sucesso!\n", arquivo_salvar);
       }
+    } else if (sub_op == 6) {
+      oferecerExportacaoAFN(&afn_orig, "afn_original");
+    } else if (sub_op == 7) {
+      oferecerExportacaoAFD(&dfa_completo, "afd_completo");
+    } else if (sub_op == 8 && tem_minimo) {
+      oferecerExportacaoAFD(&dfa_min, "afd_complementar_minimizado");
     }
   } while (sub_op != 0);
 

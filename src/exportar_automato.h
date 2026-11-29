@@ -33,9 +33,15 @@ int exportarDoisAFDsParaJson(const char *caminho, const AFD *a1, const AFD *a2, 
 
 /* Oferece interativamente ao usuário salvar um AFD nos formatos .txt, .json ou ambos */
 void oferecerExportacaoAFD(const AFD *a, const char *sugestao_nome);
+void oferecerExportacaoAFDComLinguagem(const AFD *a, const char *sugestao_nome, const char *linguagem);
 
 /* Oferece interativamente ao usuário salvar um AFN nos formatos .txt, .json ou ambos */
 void oferecerExportacaoAFN(const AFN *a, const char *sugestao_nome);
+void oferecerExportacaoAFNComLinguagem(const AFN *a, const char *sugestao_nome, const char *linguagem);
+
+/* Oferece interativamente ao usuário salvar um AFNMultiplo nos formatos .txt, .json ou ambos */
+void oferecerExportacaoAFNMultiplo(const AFNMultiplo *a, const char *sugestao_nome);
+void oferecerExportacaoAFNMultiploComLinguagem(const AFNMultiplo *a, const char *sugestao_nome, const char *linguagem);
 
 /* Menu interativo de exportação (Opção do menu principal) */
 void menuExportarAutomato(void);

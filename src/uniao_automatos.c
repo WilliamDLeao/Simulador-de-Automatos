@@ -219,13 +219,37 @@ void menuUniaoAutomatos(void) {
   printf("\n--- AFD Uniao (L(M1) U L(M2)) ---\n");
   imprimirAFD(&uniao);
 
-  if (minimizarAFD(&uniao, &min)) {
+  int tem_min = minimizarAFD(&uniao, &min);
+  if (tem_min) {
     printf("\n--- AFD Uniao Minimizado ---\n");
     imprimirAFD(&min);
-    oferecerExportacaoAFD(&min, "afd_uniao_minimizado");
-  } else {
-    oferecerExportacaoAFD(&uniao, "afd_uniao");
   }
+
+  int op_exp = 0;
+  do {
+    printf("\nDeseja exportar algum automato desta operacao?\n");
+    printf("1 - Exportar AFD 1 (.txt / .json)\n");
+    printf("2 - Exportar AFD 2 (.txt / .json)\n");
+    printf("3 - Exportar AFD Uniao (resultado) (.txt / .json)\n");
+    if (tem_min)
+      printf("4 - Exportar AFD Uniao Minimizado (.txt / .json)\n");
+    printf("0 - Nao exportar / Voltar\n");
+    printf("Opcao: ");
+    if (scanf("%d", &op_exp) != 1) {
+      int ch;
+      while ((ch = getchar()) != '\n' && ch != EOF)
+        ;
+      break;
+    }
+    if (op_exp == 1)
+      oferecerExportacaoAFD(&a1, "afd_1");
+    else if (op_exp == 2)
+      oferecerExportacaoAFD(&a2, "afd_2");
+    else if (op_exp == 3)
+      oferecerExportacaoAFD(&uniao, "afd_uniao");
+    else if (op_exp == 4 && tem_min)
+      oferecerExportacaoAFD(&min, "afd_uniao_minimizado");
+  } while (op_exp != 0);
 
   int ch;
   while ((ch = getchar()) != '\n' && ch != EOF)

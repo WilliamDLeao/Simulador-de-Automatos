@@ -938,13 +938,34 @@ void menuSubtracaoAutomatos(void) {
   if (!finais)
     printf("\nLinguagem vazia: nenhum estado final alcancavel.\n");
 
-  if (minimizarAFD(&subtracao, &min)) {
+  int tem_min = minimizarAFD(&subtracao, &min);
+  if (tem_min) {
     printf("\n--- AFD Subtracao Minimizado ---\n");
     imprimirAFD(&min);
-    oferecerExportacaoAFD(&min, "afd_subtracao_minimizado");
-  } else {
-    oferecerExportacaoAFD(&subtracao, "afd_subtracao");
   }
+
+  int op_exp = 0;
+  do {
+    printf("\nDeseja exportar algum automato desta operacao?\n");
+    printf("1 - Exportar AF 1 (.txt / .json)\n");
+    printf("2 - Exportar AF 2 (.txt / .json)\n");
+    printf("3 - Exportar AFD Subtracao (resultado) (.txt / .json)\n");
+    if (tem_min)
+      printf("4 - Exportar AFD Subtracao Minimizado (.txt / .json)\n");
+    printf("0 - Nao exportar / Voltar\n");
+    printf("Opcao: ");
+    if (scanf("%d", &op_exp) != 1) {
+      break;
+    }
+    if (op_exp == 1)
+      oferecerExportacaoAFNMultiplo(&a1, "af_1");
+    else if (op_exp == 2)
+      oferecerExportacaoAFNMultiplo(&a2, "af_2");
+    else if (op_exp == 3)
+      oferecerExportacaoAFD(&subtracao, "afd_subtracao");
+    else if (op_exp == 4 && tem_min)
+      oferecerExportacaoAFD(&min, "afd_subtracao_minimizado");
+  } while (op_exp != 0);
 
   descartarLinha();
   pausarTela();

@@ -450,7 +450,7 @@ static int transformar(const Automato *entrada, Automato *saida) {
  * Percorre apenas as matrizes dos simbolos, pois a conversao ja incorporou os movimentos lambda.
  * Retorna 1 se a escrita estiver sem erro. O chamador fecha o fluxo e confere fclose.
  */
-static int gravar_afn(FILE *arquivo, const Automato *a) {
+static int gravar_afn(FILE *arquivo, const Automato *a, int com_lambda) {
     int finais = 0;
     fprintf(arquivo, "%d %d\n", a->n, a->m);
     for (int s = 0; s < a->m; ++s)
@@ -460,10 +460,23 @@ static int gravar_afn(FILE *arquivo, const Automato *a) {
     for (int q = 0; q < a->n; ++q)
         if (a->finais[q]) fprintf(arquivo, " %d", q);
     fputc('\n', arquivo);
-    for (int q = 0; q < a->n; ++q)
+    if (com_lambda) {
+        int total = 0;
+        for (int q = 0; q < a->n; ++q)
+            for (int s = 0; s <= a->m; ++s)
+                for (int d = 0; d < a->n; ++d)
+                    if (D(a, s, q, d)) total++;
+        fprintf(arquivo, "%d\n", total);
+    }
+    for (int q = 0; q < a->n; ++q) {
         for (int s = 0; s < a->m; ++s)
             for (int d = 0; d < a->n; ++d)
                 if (D(a,s,q,d)) fprintf(arquivo, "%d %c %d\n", q, a->alfabeto[s], d);
+        if (com_lambda) {
+            for (int d = 0; d < a->n; ++d)
+                if (D(a, a->m, q, d)) fprintf(arquivo, "%d l %d\n", q, d);
+        }
+    }
     return !ferror(arquivo);
 }
 
@@ -474,7 +487,7 @@ static int gravar_afn(FILE *arquivo, const Automato *a) {
  * Escapa aspas e barra invertida nos simbolos e controla as virgulas com primeiro.
  * Retorna 1 se a escrita estiver sem erro. O fechamento do arquivo cabe ao chamador.
  */
-static int gravar_json(FILE *arquivo, const Automato *a) {
+static int gravar_json(FILE *arquivo, const Automato *a, int com_lambda) {
     fputs("{\n  \"automato1\": {\n    \"alfabeto\": [", arquivo);
     for (int s = 0; s < a->m; ++s) {
         unsigned char c = (unsigned char)a->alfabeto[s];
@@ -493,7 +506,7 @@ static int gravar_json(FILE *arquivo, const Automato *a) {
     }
     fprintf(arquivo, "],\n    \"estados iniciais\": [\"Q%d\"],\n    \"transições\": [", a->inicial);
     primeiro = 1;
-    for (int q = 0; q < a->n; ++q)
+    for (int q = 0; q < a->n; ++q) {
         for (int s = 0; s < a->m; ++s)
             for (int d = 0; d < a->n; ++d) if (D(a,s,q,d)) {
                 fprintf(arquivo, "%s\n      [\"Q%d\", \"Q%d\", \"", primeiro ? "" : ",", q, d);
@@ -503,6 +516,13 @@ static int gravar_json(FILE *arquivo, const Automato *a) {
                 fputs("\"]", arquivo);
                 primeiro = 0;
             }
+        if (com_lambda) {
+            for (int d = 0; d < a->n; ++d) if (D(a, a->m, q, d)) {
+                fprintf(arquivo, "%s\n      [\"Q%d\", \"Q%d\", \"l\"]", primeiro ? "" : ",", q, d);
+                primeiro = 0;
+            }
+        }
+    }
     fputs("\n    ]\n  }\n}\n", arquivo);
     return !ferror(arquivo);
 }
@@ -530,9 +550,9 @@ static FILE *criar_arquivo_novo(const char *nome) {
  * Trata uma extensao informada no nome base e chama o gravador de cada formato escolhido.
  * Confere a escrita e o fechamento. Um arquivo incompleto criado aqui e removido em caso de erro.
  */
-static void oferecer_exportacao(const Automato *resultado) {
+static void oferecer_exportacao(const Automato *alvo, int com_lambda) {
     int escolha;
-    puts("\nDeseja exportar este AFN?");
+    puts(com_lambda ? "\nDeseja exportar este AFN-lambda?" : "\nDeseja exportar este AFN?");
     puts("1 - Exportar como .txt\n2 - Exportar como .json\n3 - Exportar como .txt e .json\n0 - Nao exportar");
     if (!inteiro("Opcao: ", 0, 3, &escolha) || escolha == 0) return;
     char base[1024], nome[1030];
@@ -552,9 +572,9 @@ static void oferecer_exportacao(const Automato *resultado) {
             perror("Nao foi possivel criar o arquivo");
             continue;
         }
-        int ok = formato == 1 ? gravar_afn(arquivo, resultado) : gravar_json(arquivo, resultado);
+        int ok = formato == 1 ? gravar_afn(arquivo, alvo, com_lambda) : gravar_json(arquivo, alvo, com_lambda);
         if (fclose(arquivo) != 0) ok = 0;
-        if (ok) printf("AFN salvo em '%s'.\n", nome);
+        if (ok) printf("Automato salvo em '%s'.\n", nome);
         else {
             remove(nome);
             puts("Falha ao gravar o arquivo.");
@@ -585,7 +605,16 @@ void transformar_afn_lambda_para_afn(void) {
         exibir(&entrada, 1);
         puts("\n--- AFN resultante (sem lambda) ---");
         exibir(&convertido, 0);
-        oferecer_exportacao(&convertido);
+        for (;;) {
+            int op_exp;
+            puts("\nDeseja exportar algum automato desta operacao?");
+            puts("1 - Exportar AFN-lambda original (.txt / .json)");
+            puts("2 - Exportar AFN resultante (sem lambda) (.txt / .json)");
+            puts("0 - Nao exportar / Voltar");
+            if (!inteiro("Opcao: ", 0, 2, &op_exp) || op_exp == 0) break;
+            if (op_exp == 1) oferecer_exportacao(&entrada, 1);
+            else oferecer_exportacao(&convertido, 0);
+        }
     } else {
         printf("\nPressione ENTER para continuar...");
         { char pausa[256]; (void)linha(pausa, sizeof pausa); }
