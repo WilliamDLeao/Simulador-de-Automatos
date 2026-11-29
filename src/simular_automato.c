@@ -71,7 +71,7 @@ static void ler_palavras_terminal(ListaPalavras *lista) {
   char linha[MAX_PALAVRA * 4];
   printf("\nDigite as palavras (uma por linha ou separadas por espaco).\n");
   printf("Digite 'fim' para encerrar a entrada e iniciar os testes.\n");
-  printf("Use '_' para a palavra vazia e '=palavra' para testar 'fim'/'_' literalmente.\n");
+  printf("Use '_' para a palavra vazia\n");
 
   for (;;) {
     printf("> ");
